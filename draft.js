@@ -136,33 +136,16 @@ function render() {
   const teamRed = players.filter(p => p.team === "red" && !p.captain).sort((a, b) => a.rank - b.rank);
   const undrafted = players.filter(p => (!p.team || p.team === null) && !p.captain).sort((a, b) => a.rank - b.rank);
 
-  // Only the draft's picks count; any extra signed-up players are alternates.
-  const totalDraftable = Math.min(players.filter(p => !p.captain).length, ClassicTeams.pickCount(data));
-  const totalDrafted = teamGreen.length + teamRed.length;
   const slots = buildPickSlots(ClassicTeams.pickCount(data));
-
-  renderStatus(totalDrafted, totalDraftable);
+  const { state, text } = ClassicTeams.draftStatus(data);
+  const status = document.getElementById("draft-status");
+  status.className = `draft-status draft-status--${state}`;
+  status.textContent = text;
+  document.querySelector("#pool-section h2").textContent = state === "complete" ? "Alternates" : "Available Players";
   renderTeam("green", teamGreen, slots.green);
   renderTeam("red", teamRed, slots.red);
   renderPool(undrafted);
 }
-
-function renderStatus(drafted, total) {
-  const el = document.getElementById("draft-status");
-  if (!el) return;
-
-  if (drafted === 0) {
-    el.className = "draft-status draft-status--waiting";
-    el.textContent = "Draft has not started";
-  } else if (drafted < total) {
-    el.className = "draft-status draft-status--live";
-    el.textContent = `Draft in progress \u2014 ${drafted} of ${total} picked`;
-  } else {
-    el.className = "draft-status draft-status--complete";
-    el.textContent = "Draft Complete";
-  }
-}
-
 
 function renderTeam(team, players, slots) {
   const el = document.getElementById(`team-${team}-slots`);

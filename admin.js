@@ -352,12 +352,7 @@ function switchTab(tab) {
 function detectDefaultTab() {
   if (!data) return "draft";
 
-  const players = Object.values(data.players);
-  const draftable = players.filter(p => !p.captain);
-  const drafted = draftable.filter(p => p.team === "green" || p.team === "red");
-
-  // Not all drafted yet -> Draft tab
-  if (drafted.length < Math.min(draftable.length, ClassicTeams.pickCount(data))) return "draft";
+  if (ClassicTeams.draftStatus(data).state !== "complete") return "draft";
 
   // All drafted but no matchups set -> Matchups tab
   const hasMatchups = data.matches.some(m => m.playerIds[0] && m.playerIds[1]);
@@ -423,11 +418,10 @@ function renderDraft() {
   const teamGreen = players.filter(([, p]) => p.team === "green" && !p.captain).sort((a, b) => a[1].rank - b[1].rank);
   const teamRed = players.filter(([, p]) => p.team === "red" && !p.captain).sort((a, b) => a[1].rank - b[1].rank);
   const pool = players.filter(([, p]) => p.team === null && !p.captain).sort((a, b) => a[1].rank - b[1].rank);
-  const totalDraftable = players.filter(([, p]) => !p.captain).length;
-  const totalDrafted = teamGreen.length + teamRed.length;
-
-  // Status banner
-  renderDraftStatus(totalDrafted, totalDraftable);
+  const { state, text } = ClassicTeams.draftStatus(data);
+  const status = document.getElementById("admin-draft-status");
+  status.className = `draft-status draft-status--${state}`;
+  status.textContent = state === "complete" ? "Draft complete — open Matchups to build pairings" : text;
 
   // Team columns
   renderAdminTeamColumn("admin-team-green-slots", teamGreen, teamPickLimit());
@@ -435,22 +429,6 @@ function renderDraft() {
 
   // Player pool
   renderDraftPool(pool);
-}
-
-function renderDraftStatus(drafted, total) {
-  const el = document.getElementById("admin-draft-status");
-  if (!el) return;
-
-  if (drafted === 0) {
-    el.className = "draft-status draft-status--waiting";
-    el.textContent = "Draft has not started \u2014 click a team button to assign players";
-  } else if (drafted < total) {
-    el.className = "draft-status draft-status--live";
-    el.textContent = `Draft in progress \u2014 ${drafted} of ${total} picked`;
-  } else {
-    el.className = "draft-status draft-status--complete";
-    el.textContent = "Draft Complete \u2014 switch to Matchups tab to build pairings";
-  }
 }
 
 function renderAdminTeamColumn(elId, players, slots) {
@@ -559,11 +537,11 @@ function renderMatchupBuilder() {
     .filter(([id, p]) => p.team === "red")
     .sort((a, b) => a[1].rank - b[1].rank);
 
-  // Check draft completeness (each team needs its picks + captain = 8)
-  if (greenPlayers.length <= teamPickLimit() || redPlayers.length <= teamPickLimit()) {
+  const draft = ClassicTeams.draftStatus(data);
+  if (draft.state !== "complete") {
     if (statusEl) {
       statusEl.className = "draft-status draft-status--waiting";
-      statusEl.textContent = `Draft not complete. Draft ${ClassicTeams.pickCount(data)} players (${teamPickLimit()} per team) before building matchups.`;
+      statusEl.textContent = draft.text;
     }
     container.innerHTML = "";
     return;

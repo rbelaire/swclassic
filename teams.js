@@ -115,5 +115,21 @@
       .join(sep || " & ");
   };
 
+  ClassicTeams.draftStatus = function (data) {
+    const size = ClassicTeams.teamSize(data);
+    const players = Object.values(data.players).filter(Boolean);
+    const teams = ["green", "red"].map(team => players.filter(p => p.team === team));
+    const waiting = text => ({ state: "waiting", text });
+    if (teams.some(team => team.length > size)) return waiting("Check team sizes");
+    if (teams.some(team => team.filter(p => p.captain).length !== 1)) return waiting("Select one captain per team");
+    const missing = 2 * size - players.length;
+    if (missing > 0) return waiting(`Need ${missing} more player${missing === 1 ? "" : "s"} for ${size}v${size}`);
+    const picked = teams[0].length + teams[1].length - 2;
+    const total = ClassicTeams.pickCount(data);
+    if (!picked) return waiting("Draft has not started");
+    if (picked === total) return { state: "complete", text: "Draft complete — pairings coming soon" };
+    return { state: "live", text: `Draft in progress — ${picked} of ${total} picked` };
+  };
+
   window.ClassicTeams = ClassicTeams;
 })();

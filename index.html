@@ -103,12 +103,6 @@
         color: var(--color-muted);
       }
       .draft-tile__status.is-live { color: var(--masters-green); }
-      .draft-tile__status .dt-dot {
-        display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-        background: var(--masters-green); margin-right: 6px; vertical-align: 1px;
-        animation: dt-pulse 1.6s ease-in-out infinite;
-      }
-      @keyframes dt-pulse { 50% { opacity: 0.25; } }
       .draft-tile__teams {
         display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 3vw, 24px);
         max-width: 760px; margin: 0 auto;
@@ -301,7 +295,8 @@
 </div>
 
 
-     <script>
+    <script src="teams.js"></script>
+    <script>
         const countdownElement = document.getElementById('countdown');
         const countdownValues = {
             days: countdownElement.querySelector('[data-unit="days"]'),
@@ -428,27 +423,19 @@
         // players still available, straight from the live roster, so it updates
         // as picks are assigned in the admin Draft tab. It hides itself (and stops
         // polling) as soon as any pairing is set on the live match list.
-        // Field size comes from the live data (meta.format.playersPerTeam = players per team,
-        // captain included): 6 -> 3 pairs/3 matches, 8 -> 4 pairs/4 matches.
-        const teamSizeOf = (d) => {
-            const n = d && d.meta && d.meta.format && +d.meta.format.playersPerTeam;
-            if (n >= 4 && n % 2 === 0) return n;
-            return ((d && d.matches && d.matches.length) || 3) * 2;
-        };
-        const applyFieldStats = (d) => {
-            const n = teamSizeOf(d);
-            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-            set('stat-format', `${n}v${n}`);
-            set('stat-golfers', n * 2);
-            set('stat-matches', n / 2);
-        };
         const DRAFT_POLL_MS = 15000;
         let draftTimer = null;
         const dtEsc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
         const pairingsSet = (d) => (d.matches || []).some(m => m && m.playerIds && (m.playerIds[0] || m.playerIds[1]));
-        const renderDraftTile = (d) => {
+        const renderField = (d) => {
+            if (!d || !d.players) return;
+            const size = ClassicTeams.teamSize(d);
+            document.getElementById('stat-format').textContent = `${size}v${size}`;
+            document.getElementById('stat-golfers').textContent = size * 2;
+            document.getElementById('stat-matches').textContent = size / 2;
+
             const tile = document.getElementById('draft-tile');
-            if (!tile || !d || !d.players) return;
+            if (!tile) return;
             if (pairingsSet(d)) {
                 tile.style.display = 'none';
                 if (draftTimer) { clearInterval(draftTimer); draftTimer = null; }
@@ -457,11 +444,7 @@
             const all = Object.values(d.players).filter(Boolean);
             const byRank = (a, b) => (a.rank || 99) - (b.rank || 99);
             const teamOf = (t) => all.filter(p => p.team === t);
-            const TEAM_SIZE = teamSizeOf(d);
-            const picksTotal = (TEAM_SIZE - 1) * 2;
-            const draftable = all.filter(p => !p.captain);
-            const drafted = draftable.filter(p => p.team === 'green' || p.team === 'red');
-            const pool = draftable.filter(p => p.team !== 'green' && p.team !== 'red').sort(byRank);
+            const pool = all.filter(p => !p.captain && p.team !== 'green' && p.team !== 'red').sort(byRank);
 
             const row = (p) => `<div class="dt-row">` +
                 `<span class="dt-rank">#${dtEsc(p.rank)}</span>` +
@@ -471,27 +454,19 @@
             ['green', 'red'].forEach(t => {
                 const roster = teamOf(t).sort((a, b) => (b.captain ? 1 : 0) - (a.captain ? 1 : 0) || byRank(a, b));
                 let rows = roster.map(row).join('');
-                for (let i = roster.length; i < TEAM_SIZE; i++) {
+                for (let i = roster.length; i < size; i++) {
                     rows += `<div class="dt-row dt-row--open"><span class="dt-rank">&nbsp;</span><span class="dt-name">Open</span></div>`;
                 }
                 document.getElementById(`dt-${t}-rows`).innerHTML = rows;
-                document.getElementById(`dt-${t}-count`).textContent = `${roster.length}/${TEAM_SIZE}`;
+                document.getElementById(`dt-${t}-count`).textContent = `${roster.length}/${size}`;
             });
 
             const statusEl = document.getElementById('draft-tile-status');
-            if (drafted.length === 0) {
-                statusEl.className = 'draft-tile__status';
-                statusEl.textContent = 'Draft has not started';
-            } else if (drafted.length < Math.min(picksTotal, draftable.length)) {
-                statusEl.className = 'draft-tile__status is-live';
-                statusEl.innerHTML = `<span class="dt-dot"></span>Draft in progress &mdash; ${drafted.length} of ${Math.min(picksTotal, draftable.length)} picked`;
-            } else {
-                statusEl.className = 'draft-tile__status';
-                statusEl.textContent = 'Draft complete \u2014 pairings coming soon';
-            }
+            const { state, text } = ClassicTeams.draftStatus(d);
+            statusEl.classList.toggle('is-live', state === 'live');
+            statusEl.textContent = text;
             const poolWrap = document.getElementById('dt-pool');
-            const complete = drafted.length >= Math.min(picksTotal, draftable.length);
-            document.querySelector('.dt-pool__title').innerHTML = complete ? 'Alternates &middot; by Rank' : 'Still Available &middot; by Rank';
+            document.querySelector('.dt-pool__title').innerHTML = state === 'complete' ? 'Alternates &middot; by Rank' : 'Still Available &middot; by Rank';
             poolWrap.style.display = pool.length ? '' : 'none';
             document.getElementById('dt-pool-list').innerHTML = pool.map(p =>
                 `<span class="dt-chip"><b>#${dtEsc(p.rank)}</b>${dtEsc(p.name)}</span>`).join('');
@@ -502,9 +477,9 @@
                 .then(r => r.ok ? r.json() : Promise.reject())
                 .catch(() => fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" }).then(r => r.json()));
         loadLiveData()
-            .then(d => { applyEventConfig(d && d.meta); applyFieldStats(d); applyCaptains(d); applyCourse(d); renderDraftTile(d); })
+            .then(d => { applyEventConfig(d && d.meta); applyCaptains(d); applyCourse(d); renderField(d); })
             .catch(() => {});
-        draftTimer = setInterval(() => { loadLiveData().then(renderDraftTile).catch(() => {}); }, DRAFT_POLL_MS);
+        draftTimer = setInterval(() => { loadLiveData().then(renderField).catch(() => {}); }, DRAFT_POLL_MS);
 
         updateCountdown();
         setInterval(updateCountdown, 1000);
