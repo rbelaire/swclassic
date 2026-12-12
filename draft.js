@@ -1,12 +1,3 @@
-/*************************
- * DRAFT BOARD
- * Auto-refreshes every 10 seconds
- *************************/
-
-const REFRESH_INTERVAL = 10000; // 10 seconds for draft night
-let autoRefreshEnabled = true;
-let lastUpdateTime = Date.now();
-let refreshTimer = null;
 // Snake-style ownership of the draft picks (green = team one, red = team two).
 // The number of picks follows the field size: 2 * (players per team - 1).
 function buildPickSlots(picks) {
@@ -19,107 +10,14 @@ function buildPickSlots(picks) {
   return slots;
 }
 
-/*************************
- * LOAD DATA
- *************************/
-let data;
-const DATA_CACHE_KEY = "classicDraftData_v4";
-
-function getCachedData() {
-  try {
-    const cached = localStorage.getItem(DATA_CACHE_KEY);
-    return cached ? JSON.parse(cached) : null;
-  } catch (error) {
-    console.warn("Unable to read cached data.", error);
-    return null;
-  }
-}
-
-function saveCachedData(updatedData) {
-  try {
-    localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(updatedData));
-  } catch (error) {
-    console.warn("Unable to cache data.", error);
-  }
-}
-
-function isNewerData(nextData, currentData) {
-  if (!currentData?.meta?.lastUpdated) return true;
-  if (!nextData?.meta?.lastUpdated) return false;
-  return Date.parse(nextData.meta.lastUpdated) >= Date.parse(currentData.meta.lastUpdated);
-}
-
-// Read from /api/data (GitHub-backed, seconds-fresh) so draft picks appear
-// almost immediately on draft night; fall back to the static ./data.json.
-function fetchLiveData() {
-  return fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" })
-    .then(res => {
-      if (!res.ok) return Promise.reject(new Error("api/data " + res.status));
-      return res.json();
-    })
-    .catch(() =>
-      fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" }).then(res => res.json())
-    );
-}
-
-function loadData() {
-  const cached = getCachedData();
-  if (cached) {
-    data = cached;
-    render();
-  }
-
-  fetchLiveData()
-    .then(json => {
-      if (!data || isNewerData(json, data)) {
-        data = json;
-        saveCachedData(json);
-        render();
-      }
-      lastUpdateTime = Date.now();
-      updateRefreshIndicator();
-    })
-    .catch(error => {
-      console.error('Error loading data:', error);
-      showError('Failed to load data. Retrying...');
-      setTimeout(loadData, 5000);
-    });
-}
-
-// Cross-tab sync
-window.addEventListener("storage", event => {
-  if (event.key !== DATA_CACHE_KEY || !event.newValue) return;
-  try {
-    const nextData = JSON.parse(event.newValue);
-    if (!data || isNewerData(nextData, data)) {
-      data = nextData;
-      render();
-      updateRefreshIndicator();
-    }
-  } catch (error) {
-    console.warn("Unable to read updated draft data.", error);
-  }
-});
-
-/*************************
- * RENDER
- *************************/
-function fmtEventDate(iso) {
-  if (!iso) return "";
-  const parts = String(iso).split("-").map(Number);
-  const [y, m, d] = parts;
-  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-  if (!y || !m || !d) return String(iso);
-  return `${months[m - 1]} ${d}, ${y}`;
-}
-
-function render() {
+function render(data) {
+  document.title = (data.meta?.eventName || "The Classic") + " - Draft Board";
   const meta = data.meta || {};
   const sub = document.getElementById("event-subtitle");
   if (sub && meta.eventName) sub.textContent = meta.eventName;
   const dv = document.getElementById("event-datevenue");
   if (dv) {
-    const datePart = meta.tournamentDate ? fmtEventDate(meta.tournamentDate) : "";
+    const datePart = meta.tournamentDate ? formatTournamentDate(meta.tournamentDate) : "";
     const venuePart = meta.venue || "Course Pending";
     dv.textContent = datePart ? `${datePart} | ${venuePart}` : venuePart;
   }
@@ -140,21 +38,21 @@ function render() {
   const { state, text } = ClassicTeams.draftStatus(data);
   const status = document.getElementById("draft-status");
   status.className = `draft-status draft-status--${state}`;
-  status.textContent = text;
+  status.textContent = state === "complete" && ClassicTeams.phase(data) !== "Draft"
+    ? "Draft complete" : text;
   document.querySelector("#pool-section h2").textContent = state === "complete" ? "Alternates" : "Available Players";
-  renderTeam("green", teamGreen, slots.green);
-  renderTeam("red", teamRed, slots.red);
+  renderTeam(T, "green", teamGreen, slots.green);
+  renderTeam(T, "red", teamRed, slots.red);
   renderPool(undrafted);
 }
 
-function renderTeam(team, players, slots) {
+function renderTeam(T, team, players, slots) {
   const el = document.getElementById(`team-${team}-slots`);
   if (!el) return;
 
-  const T = ClassicTeams(data);
   const ownerName = team === "red" ? T.red.short : T.green.short;
 
-  let html = "";
+  let html = `<div class="draft-slot draft-slot--filled"><div class="draft-slot__placeholder">Captain</div><div class="draft-slot__name">${escapeHTML(T[team].captain)}</div></div>`;
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
     const p = players[i];
@@ -164,7 +62,7 @@ function renderTeam(team, players, slots) {
         <div class="draft-slot draft-slot--filled" style="animation-delay: ${i * 0.08}s">
           <div class="draft-slot__placeholder">Pick ${slot.pick} — ${owner}</div>
           <div class="draft-slot__rank">#${p.rank}</div>
-          <div class="draft-slot__name">${p.name}</div>
+          <div class="draft-slot__name">${escapeHTML(p.name)}</div>
           <div class="draft-slot__pops">${p.pops} pops</div>
         </div>`;
     } else {
@@ -191,7 +89,7 @@ function renderPool(undrafted) {
   grid.innerHTML = undrafted.map(p => `
     <div class="player-card" style="animation-delay: ${undrafted.indexOf(p) * 0.05}s">
       <div class="rank-badge">${p.rank}</div>
-      <div class="player-name">${p.name}</div>
+      <div class="player-name">${escapeHTML(p.name)}</div>
       <div class="player-stats">
         <div class="stat">
           <div class="stat-label">Pops</div>
@@ -202,78 +100,10 @@ function renderPool(undrafted) {
   `).join("");
 }
 
-/*************************
- * AUTO-REFRESH CONTROLS
- *************************/
-function updateRefreshIndicator() {
-  const indicator = document.getElementById("refresh-indicator");
-  if (!indicator) return;
-
-  const secondsAgo = Math.floor((Date.now() - lastUpdateTime) / 1000);
-  const statusText = autoRefreshEnabled ? "Auto-refresh ON" : "Auto-refresh OFF";
-
-  if (secondsAgo < 60) {
-    indicator.textContent = `${statusText} \u2022 Updated ${secondsAgo}s ago`;
-  } else {
-    const minutesAgo = Math.floor(secondsAgo / 60);
-    indicator.textContent = `${statusText} \u2022 Updated ${minutesAgo}m ago`;
-  }
+function escapeHTML(text) {
+  const span = document.createElement("span");
+  span.textContent = text;
+  return span.innerHTML;
 }
 
-function startAutoRefresh() {
-  if (refreshTimer) clearInterval(refreshTimer);
-
-  refreshTimer = setInterval(() => {
-    if (autoRefreshEnabled) {
-      console.log('Auto-refreshing draft board...');
-      loadData();
-    }
-  }, REFRESH_INTERVAL);
-
-  setInterval(updateRefreshIndicator, 1000);
-}
-
-function toggleAutoRefresh() {
-  autoRefreshEnabled = !autoRefreshEnabled;
-  const btn = document.getElementById("toggle-refresh-btn");
-  if (btn) {
-    btn.textContent = autoRefreshEnabled ? "\u23F8 Pause Updates" : "\u25B6 Resume Updates";
-    btn.style.background = autoRefreshEnabled ? "var(--color-primary)" : "#666";
-  }
-  updateRefreshIndicator();
-}
-
-function manualRefresh() {
-  const btn = document.getElementById("manual-refresh-btn");
-  if (btn) {
-    btn.textContent = "\u27F3 Refreshing...";
-    btn.disabled = true;
-  }
-
-  loadData();
-
-  setTimeout(() => {
-    if (btn) {
-      btn.textContent = "\u27F3 Refresh Now";
-      btn.disabled = false;
-    }
-  }, 1000);
-}
-
-function showError(message) {
-  const indicator = document.getElementById("refresh-indicator");
-  if (indicator) {
-    indicator.textContent = `\u26A0\uFE0F ${message}`;
-    indicator.style.color = "#c62828";
-    setTimeout(() => {
-      indicator.style.color = "";
-      updateRefreshIndicator();
-    }, 3000);
-  }
-}
-
-/*************************
- * INITIALIZATION
- *************************/
-loadData();
-startAutoRefresh();
+watchTournament(render, 10000);

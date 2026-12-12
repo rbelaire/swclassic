@@ -1,8 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-global.window = {};
-require("../teams.js");
-const { draftStatus } = window.ClassicTeams;
+const { draftStatus } = require("../teams.js");
 
 function field(size, green, red, pool = 0) {
   const team = (team, length) => Array.from({ length }, (_, i) => ({ team, captain: !!team && i === 0 }));

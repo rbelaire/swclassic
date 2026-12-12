@@ -131,5 +131,74 @@
     return { state: "live", text: `Draft in progress — ${picked} of ${total} picked` };
   };
 
-  window.ClassicTeams = ClassicTeams;
+  ClassicTeams.standing = function(holes, start, end) {
+    let w1 = 0, w2 = 0, played = 0;
+    for (let h = start; h <= end; h++) {
+      const v = holes ? holes[h] : null;
+      if (v === 1) { w1++; played++; }
+      else if (v === 0) { w2++; played++; }
+      else if (v === 0.5) { played++; }
+    }
+    const total = end - start + 1;
+    const remaining = total - played;
+    const lead = w1 - w2;
+    const clinched = played > 0 && Math.abs(lead) > remaining;
+    const decided = clinched || played === total; // full play (incl. a halved nine) also decides it
+    const leader = lead > 0 ? 1 : lead < 0 ? 0 : 0.5; // 1 = p1, 0 = p2, 0.5 = level
+    return { total, w1, w2, played, remaining, lead, clinched, decided, leader };
+  };
+
+  ClassicTeams.totals = function (data) {
+    const T = ClassicTeams(data);
+    const totals = { green: 0, red: 0 };
+
+    data.matches.forEach(match => {
+      const [p1, p2] = match.playerIds;
+      if (!p1 || !p2) return;
+
+      const s1 = T.sideOf(data.players[p1]);
+      const s2 = T.sideOf(data.players[p2]);
+      if (!s1 || !s2) return;
+
+      ClassicTeams.POINT_KEYS.forEach(key => {
+        const v = match.points?.[key];
+        if (v === null || v === undefined) return;
+        totals[s1] += v;
+        totals[s2] += 1 - v;
+      });
+    });
+
+    return totals;
+  };
+
+  // Live points show who would win now. A point is final only when decided.
+  ClassicTeams.score = function (match) {
+    const holes = match.points.holes;
+    const front9 = ClassicTeams.standing(holes, 1, 9);
+    const back9 = ClassicTeams.standing(holes, 10, 18);
+    const total = ClassicTeams.standing(holes, 1, 18);
+    const decided = front9.decided && back9.decided && total.decided;
+    const status = match.closed || decided ? "complete" : total.played ? "in_progress" : "not_started";
+    return { front9, back9, total, decided, status };
+  };
+
+  ClassicTeams.recordHole = function (match, hole, value) {
+    const points = match.points;
+    (points.holes ||= {})[hole] = value;
+    const score = ClassicTeams.score(match);
+    for (const key of ClassicTeams.POINT_KEYS) {
+      points[key] = score[key].played ? score[key].leader : null;
+    }
+    match.status = score.status;
+  };
+
+  ClassicTeams.phase = function (data) {
+    const statuses = data.matches.map(m => ClassicTeams.score(m).status);
+    if (statuses.length && statuses.every(status => status === "complete")) return "Final";
+    if (statuses.some(status => status !== "not_started")) return "Projected points";
+    return data.matches.some(m => m.playerIds.some(Boolean)) ? "Pairings" : "Draft";
+  };
+
+  if (typeof module !== "undefined") module.exports = ClassicTeams;
+  else window.ClassicTeams = ClassicTeams;
 })();

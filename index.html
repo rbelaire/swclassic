@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Classic 2027 - Tournament Format</title>
-    <link rel="stylesheet" href="css/styles.css?v=20270912">
+    <title>The Classic</title>
+    <link rel="stylesheet" href="css/styles.css?v=20270913">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&display=swap">
@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-title" content="The Classic">
     <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
     <style>
-      /* 2027 Captains face-off */
+      /* Captains face-off */
       .cap-faceoff {
         display: grid;
         grid-template-columns: 1fr auto 1fr;
@@ -76,20 +76,6 @@
         font-size: clamp(1.4em, 4vw, 2.2em);
         font-weight: 900;
         color: var(--masters-black);
-      }
-      .cap-draftnote {
-        text-align: center;
-        margin: clamp(16px, 3vw, 22px) auto 0;
-        max-width: 560px;
-        font-weight: 700;
-        letter-spacing: 1px;
-        text-transform: uppercase;
-        font-size: 0.82em;
-        color: var(--masters-green);
-        background: var(--green-tint);
-        border: 1px solid var(--color-line);
-        border-radius: 999px;
-        padding: 10px 18px;
       }
       @media (max-width: 480px) {
         .cap-faceoff { gap: 8px; }
@@ -169,23 +155,29 @@
     </nav>
 
 <div class="hero">
-    <h1 id="event-title">THE CLASSIC 2027</h1>
+    <h1 id="event-title">THE CLASSIC</h1>
     <div class="quick-stats">
         <div class="stat-box">
-            <span class="number" id="stat-format">6v6</span>
-            <span class="label">Team Battle</span>
+            <span class="number" id="stat-format">—</span>
+            <span class="label">Format</span>
         </div>
         <div class="stat-box">
-            <span class="number" id="stat-golfers">12</span>
-            <span class="label">Golfers</span>
+            <span class="number" id="stat-golfers">—</span>
+            <span class="label">Spots</span>
         </div>
         <div class="stat-box">
-            <span class="number" id="stat-matches">3</span>
+            <span class="number" id="stat-matches">—</span>
             <span class="label">Matches</span>
         </div>
     </div>
 </div>
 
+<div id="refresh-indicator" role="status" style="text-align:center"></div>
+<div class="container" id="round" style="display:none;text-align:center">
+    <div class="section-header"><h2 id="round-phase"></h2></div>
+    <p id="round-score" style="font-size:1.5rem;font-weight:800;margin:0 0 12px"></p>
+    <a href="leaderboard.html" style="font-weight:700;color:var(--masters-green)">View leaderboard →</a>
+</div>
 <div class="container" id="draft-tile" style="display:none;">
     <div class="section-header">
         <h2 id="draft-tile-title">Draft Board</h2>
@@ -211,7 +203,7 @@
     <div class="event-header__inner">
         <div class="event-header__countdown" aria-labelledby="event-header-title">
             <p class="event-header__label" id="event-header-title">Countdown</p>
-            <div class="countdown" id="countdown" role="timer" aria-live="polite" aria-label="Countdown to event">
+            <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="Countdown to event">
                 <div class="countdown__unit">
                     <span class="countdown__number" data-unit="days">--</span>
                     <span class="countdown__label">Days</span>
@@ -238,7 +230,7 @@
             <p class="event-header__label" id="event-header-course">Course</p>
             <h2 class="event-header__course-name" id="event-course">Pending</h2>
             <p class="event-header__label" style="margin-top:12px;">Date</p>
-            <div id="event-date" style="color:var(--masters-green); font-weight:800; font-size:clamp(1rem, 2.4vw, 1.35rem); letter-spacing:0.04em;">Sat, Sep 4, 2027</div>
+            <div id="event-date" style="color:var(--masters-green); font-weight:800; font-size:clamp(1rem, 2.4vw, 1.35rem); letter-spacing:0.04em;">Pending</div>
             <div id="event-tees" style="color:var(--masters-green); font-weight:700; font-size:0.95rem; margin-top:6px;"></div>
         </div>
     </div>
@@ -250,19 +242,18 @@
     </div>
     <div class="course-card" id="course-card">
         <div class="course-name" id="cc-name">To Be Announced</div>
-        <div class="course-stats" id="cc-stats" style="display:none;">
+        <div class="course-stats" id="cc-stats">
             <div class="cc-stat"><span class="cc-fig" id="cc-par">&mdash;</span><span class="cc-lab">Par</span></div>
             <div class="cc-stat"><span class="cc-fig" id="cc-yds">&mdash;</span><span class="cc-lab">Yds &middot; Silver</span></div>
             <div class="cc-stat"><span class="cc-fig">Silver</span><span class="cc-lab">Tees</span></div>
         </div>
-        <div class="course-holes" id="cc-holes" style="display:none;"></div>
-        <div class="course-tbd" id="cc-tbd">Course &amp; details to be announced.</div>
+        <div class="course-holes" id="cc-holes"></div>
     </div>
 </div>
 
 <div class="container" id="captains-container" style="display:none;">
     <div class="section-header">
-        <h2>2027 Captains</h2>
+        <h2>Captains</h2>
     </div>
     <div class="cap-faceoff">
         <div class="cap-side cap-side--green">
@@ -279,7 +270,7 @@
             <div class="cap-team" id="cap-red-team">Team Blue</div>
         </div>
     </div>
-    <div class="cap-draftnote" id="cap-draftnote">Draft date to be announced</div>
+
 </div>
 
 <div class="container">
@@ -296,6 +287,8 @@
 
 
     <script src="teams.js"></script>
+<script src="live.js"></script>
+    <script src="history.js"></script>
     <script>
         const countdownElement = document.getElementById('countdown');
         const countdownValues = {
@@ -304,18 +297,13 @@
             minutes: countdownElement.querySelector('[data-unit="minutes"]'),
             seconds: countdownElement.querySelector('[data-unit="seconds"]')
         };
-        // Fallback target; overwritten from the live event data below.
-        let targetTime = new Date('2027-09-04T08:00:00-05:00');
-
+        let targetTime;
         const updateCountdown = () => {
-            const now = new Date();
-            const diff = targetTime - now;
-
-            if (diff <= 0) {
-                countdownElement.textContent = 'Event underway';
-                return;
-            }
-
+            const diff = targetTime - Date.now();
+            countdownElement.style.display = diff > 0 ? "" : "none";
+            document.getElementById("event-header-title").textContent = !targetTime ? "Tee time pending"
+                : diff > 0 ? "Countdown" : "Tee time has passed";
+            if (!(diff > 0)) return;
             const totalSeconds = Math.floor(diff / 1000);
             const days = Math.floor(totalSeconds / (24 * 60 * 60));
             const hours = Math.floor((totalSeconds % (24 * 60 * 60)) / (60 * 60));
@@ -326,22 +314,8 @@
             countdownValues.hours.textContent = String(hours).padStart(2, '0');
             countdownValues.minutes.textContent = String(minutes).padStart(2, '0');
             countdownValues.seconds.textContent = String(seconds).padStart(2, '0');
-            countdownValues.seconds.classList.remove('countdown__number--pulse');
-            void countdownValues.seconds.offsetWidth;
-            countdownValues.seconds.classList.add('countdown__number--pulse');
         };
 
-        // Populate event name, course, date, tee times, and the countdown
-        // target from the live data (meta) so nothing here is hardcoded.
-        const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-        const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-        const fmtDate = (iso) => {
-            if (!iso) return "";
-            const [y, m, d] = String(iso).split("-").map(Number);
-            if (!y || !m || !d) return iso;
-            const dt = new Date(Date.UTC(y, m - 1, d));
-            return `${DOW[dt.getUTCDay()]}, ${MONTHS[m - 1]} ${d}, ${y}`;
-        };
         const applyEventConfig = (meta) => {
             if (!meta) return;
             const name = meta.eventName || "The Classic";
@@ -349,11 +323,13 @@
             if (titleEl) titleEl.textContent = name.toUpperCase();
             document.title = name + " - Tournament Format";
             const courseEl = document.getElementById('event-course');
-            if (courseEl && meta.venue) courseEl.textContent = meta.venue;
+            courseEl.textContent = meta.venue || "Pending";
             const dateEl = document.getElementById('event-date');
-            if (dateEl && meta.tournamentDate) dateEl.textContent = fmtDate(meta.tournamentDate);
+            dateEl.textContent = formatTournamentDate(meta.tournamentDate, "short") || "Pending";
             const teesEl = document.getElementById('event-tees');
-            if (teesEl) teesEl.textContent = (meta.teeTimes && meta.teeTimes.length) ? ("Tee " + meta.teeTimes.join(" · ")) : "";
+            const times = meta.teeTimes?.length ? meta.teeTimes : [meta.teeTime].filter(Boolean);
+            teesEl.textContent = times.length ? "Tee " + times.join(" · ") : "";
+            targetTime = null;
             if (meta.tournamentDate) {
                 const t = new Date(`${meta.tournamentDate}T${meta.teeTime || "08:00"}:00${meta.timezoneOffset || "-05:00"}`);
                 if (!isNaN(t.getTime())) targetTime = t;
@@ -363,12 +339,9 @@
         const slugify = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
         const applyCaptains = (d) => {
             if (!d || !d.players) return;
-            let green = null, red = null;
-            Object.values(d.players).forEach(p => {
-                if (p && p.captain && p.team === "green" && !green) green = p;
-                if (p && p.captain && p.team === "red" && !red) red = p;
-            });
-            if (!green && !red) return;
+            const teams = ClassicTeams(d);
+            const green = d.players[teams.green.key];
+            const red = d.players[teams.red.key];
             const setSide = (side, p) => {
                 if (!p) return;
                 const nameEl = document.getElementById(`cap-${side}-name`);
@@ -385,48 +358,20 @@
         };
         // Course card — par, Silver yardage and hole mix from the stored course.
         const applyCourse = (d) => {
-            const c = d && d.course;
-            const card = document.getElementById('course-card');
-            if (!c || !card) return;
-            let par = 0, yds = 0, p3 = 0, p5 = 0, holes = 0;
-            ["front9", "back9"].forEach(n => {
-                Object.values(c[n] || {}).forEach(h => {
-                    if (!h) return;
-                    par += (+h.par || 0);
-                    yds += (h.yardage && +h.yardage.silver) || 0;
-                    if (+h.par === 3) p3++;
-                    if (+h.par === 5) p5++;
-                    holes++;
-                });
-            });
-            const venue = (d.meta && d.meta.venue) || "";
-            const known = venue && !/^(tbd|pending|course pending)$/i.test(venue.trim());
-            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-            const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? "" : "none"; };
-            set("cc-name", known ? venue : "To Be Announced");
-            // Until the venue is set, don't show course stats — they'd belong to a
-            // course we haven't picked. Show a plain placeholder instead.
-            if (known && holes) {
-                set("cc-par", par || "—");
-                set("cc-yds", yds ? yds.toLocaleString() : "—");
-                set("cc-holes", `${holes} holes · ${p3} par 3s · ${p5} par 5s`);
-                show("cc-stats", true); show("cc-holes", true); show("cc-tbd", false);
-            } else {
-                show("cc-stats", false); show("cc-holes", false); show("cc-tbd", true);
-            }
-            // Hide the whole Course section until a venue is set.
-            show("course-container", !!(known && holes));
-            card.style.display = "";
+            const venue = d.meta?.venue?.trim();
+            const holes = [...Object.values(d.course?.front9 || {}), ...Object.values(d.course?.back9 || {})];
+            const known = venue && !/^(tbd|pending|course pending)$/i.test(venue) && holes.length === 18;
+            document.getElementById("course-container").style.display = known ? "" : "none";
+            if (!known) return;
+            const par = holes.reduce((sum, h) => sum + Number(h.par), 0);
+            const yards = holes.reduce((sum, h) => sum + Number(h.yardage?.silver), 0);
+            const count = n => holes.filter(h => Number(h.par) === n).length;
+            document.getElementById("cc-name").textContent = venue;
+            document.getElementById("cc-par").textContent = par || "—";
+            document.getElementById("cc-yds").textContent = yards ? yards.toLocaleString() : "—";
+            document.getElementById("cc-holes").textContent = `18 holes · ${count(3)} par 3s · ${count(5)} par 5s`;
         };
-        // ---- Draft tile (temporary) ------------------------------------------
-        // Shows each captain's team with drafted players and the ranked pool of
-        // players still available, straight from the live roster, so it updates
-        // as picks are assigned in the admin Draft tab. It hides itself (and stops
-        // polling) as soon as any pairing is set on the live match list.
-        const DRAFT_POLL_MS = 15000;
-        let draftTimer = null;
         const dtEsc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
-        const pairingsSet = (d) => (d.matches || []).some(m => m && m.playerIds && (m.playerIds[0] || m.playerIds[1]));
         const renderField = (d) => {
             if (!d || !d.players) return;
             const size = ClassicTeams.teamSize(d);
@@ -435,10 +380,18 @@
             document.getElementById('stat-matches').textContent = size / 2;
 
             const tile = document.getElementById('draft-tile');
-            if (!tile) return;
-            if (pairingsSet(d)) {
-                tile.style.display = 'none';
-                if (draftTimer) { clearInterval(draftTimer); draftTimer = null; }
+            const phase = ClassicTeams.phase(d);
+            document.getElementById("round").style.display = phase === "Draft" ? "none" : "";
+            const scoring = phase === "Final" || phase === "Projected points";
+            document.querySelector(".event-header__countdown").style.display = scoring ? "none" : "";
+            document.querySelector(".event-header__divider").style.display = scoring ? "none" : "";
+            document.querySelector(".event-header__inner").style.display = scoring ? "block" : "";
+            if (phase !== "Draft") {
+                tile.style.display = "none";
+                const totals = ClassicTeams.totals(d);
+                document.getElementById("round-phase").textContent = phase;
+                document.getElementById("round-score").textContent = phase === "Pairings" ? ""
+                    : `Red ${totals.green} – ${totals.red} Blue`;
                 return;
             }
             const all = Object.values(d.players).filter(Boolean);
@@ -472,32 +425,19 @@
                 `<span class="dt-chip"><b>#${dtEsc(p.rank)}</b>${dtEsc(p.name)}</span>`).join('');
             tile.style.display = '';
         };
-        const loadLiveData = () =>
-            fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" })
-                .then(r => r.ok ? r.json() : Promise.reject())
-                .catch(() => fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" }).then(r => r.json()));
-        loadLiveData()
-            .then(d => { applyEventConfig(d && d.meta); applyCaptains(d); applyCourse(d); renderField(d); })
-            .catch(() => {});
-        draftTimer = setInterval(() => { loadLiveData().then(renderField).catch(() => {}); }, DRAFT_POLL_MS);
+        watchTournament(d => {
+            applyEventConfig(d.meta);
+            updateCountdown();
+            applyCaptains(d);
+            applyCourse(d);
+            renderField(d);
+        });
 
-        updateCountdown();
         setInterval(updateCountdown, 1000);
 
-        // ---- Champions (most recent first). Past winners are static history. ----
-        const CHAMPIONS = [
-            { year: 2026, team: "Brock", defeated: "Jared", score: "9–3", winners: ["Gavin","Bel","Lane","Alex","Jordan","Brock"] },
-            { year: 2025, winners: ["Gavin","Brock","Jared","Dexter","Lane","Austin","Slowby","Jordan"] },
-            { year: 2024, rainedOut: true, winners: [] },
-            { year: 2023, winners: ["Hunter","Brock","Dexter","Jordan","Austin","Colby","Gavin"] },
-            { year: 2022, winners: ["Bel","Hunter","Austin","Colby","Alex","Bruce","Nick"] },
-            { year: 2021, winners: ["Jordan","Steve","Alex","Jared","Austin","Colby","Gavin"] },
-            { year: 2020, winners: ["Gavin","Colby","Dexter","Brock","Bruce","Jared","Hunter"] },
-            { year: 2019, winners: ["Gavin","Brock","Alex","Steve","Slowby"] }
-        ];
-        (function renderChampions() {
-            const esc = (s) => { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
-            const champ = CHAMPIONS.find(c => !c.rainedOut && c.winners && c.winners.length);
+        classicHistory().then(champions => {
+            const esc = dtEsc;
+            const champ = champions.find(c => !c.rainedOut && c.winners && c.winners.length);
             const banner = document.getElementById('champ-banner');
             if (banner && champ) {
                 banner.className = 'champ-banner';
@@ -508,7 +448,7 @@
                     `<div class="champ-roster">${champ.winners.map(w => `<span class="champ-chip">${esc(w)}</span>`).join('')}</div>`;
             }
             const tally = {};
-            CHAMPIONS.forEach(c => (c.winners || []).forEach(n => { tally[n] = (tally[n] || 0) + 1; }));
+            champions.forEach(c => (c.winners || []).forEach(n => { tally[n] = (tally[n] || 0) + 1; }));
             const rows = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
             const max = rows.length ? rows[0][1] : 1;
             const el = document.getElementById('alltime');
@@ -519,7 +459,7 @@
                 `<span class="at-name">${esc(name)}</span>` +
                 `<span class="at-wins">${wins}</span>` +
                 `</div>`).join('');
-        })();
+        });
     </script>
 </body>
 </html>

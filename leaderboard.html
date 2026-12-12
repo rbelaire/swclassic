@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The Classic 2027 - Live Leaderboard</title>
-  <link rel="stylesheet" href="css/styles.css?v=20270912">
+  <link rel="stylesheet" href="css/styles.css?v=20270913">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&display=swap">
@@ -22,7 +22,6 @@
     .section-header h2 { font-size: 1em; letter-spacing: 3px; padding: 8px 0; background: none; border: none; border-radius: 0; border-bottom: 2px solid #17306e; display: block; width: 100%; animation: none; }
     .scorebug { top: 0; border-radius: 0; margin-bottom: 0; }
     .scorebug-team { padding: 10px 14px; gap: 8px; }
-    .refresh-controls { display: none; }
     .last-updated { background: none; border: none; border-radius: 0; padding: 8px 0; margin: 16px 0 4px; font-size: 0.8em; }
     .hero h1, .hero .subtitle, .hero .date, .hero p { animation: none; }
     .compact-holes-row, .pops-holes-row { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; gap: 4px; padding-bottom: 4px; }
@@ -108,7 +107,7 @@
   .np-name {
     font-weight: 700; font-size: clamp(0.95rem, 3.2vw, 1.2rem); letter-spacing: -0.01em;
     line-height: 1.05; color: var(--masters-black);
-    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-width: 0; overflow-wrap: anywhere;
   }
   .np-line.win-left  .np-side--left  .np-name,
   .np-line.win-right .np-side--right .np-name { color: #fff; }
@@ -131,7 +130,10 @@
     .np-line { min-height: 44px; }
     .np-bg { width: calc(50% - 50px); }
     .np-side { padding: 6px 9px; }
-    .np-name { font-size: 0.98rem; }
+    .np-name { font-size: 0.94rem; line-height: 1.25; text-wrap: balance; }
+    .np-side--right { text-align: right; }
+    .np-line.win-left .np-side--left { padding-right: 28px; }
+    .np-line.win-right .np-side--right { padding-left: 28px; }
     .np-center { min-width: 74px; max-width: 98px; }
     .np-result { font-size: 1.5rem; }
     .np-tab { font-size: 0.64rem; }
@@ -184,13 +186,13 @@
 </nav>
 
 <div class="hero">
-  <h1>LIVE LEADERBOARD</h1>
+  <h1>LEADERBOARD</h1>
   <div class="subtitle" id="event-subtitle">The Classic</div>
 </div>
 
 <div class="container">
 
-  <!-- TEAM TOTALS SCOREBUG -->
+  <p class="draft-tile__status" style="text-align:center;font-weight:700" id="score-phase" role="status"></p>
   <div class="scorebug" id="scorebug">
     <div class="scorebug-team scorebug-team--green" id="team-green">
       <div class="scorebug-teamblock">
@@ -221,24 +223,11 @@
 
   <div class="last-updated" id="last-updated"></div>
 
-    <!-- AUTO-REFRESH CONTROLS -->
-  <div class="refresh-controls" style="display:none">
-    <div class="refresh-indicator" id="refresh-indicator">
-      Loading scores...
-    </div>
-    <div class="refresh-buttons">
-      <button id="manual-refresh-btn" onclick="manualRefresh()" class="refresh-btn">
-        ⟳ Refresh Now
-      </button>
-      <button id="toggle-refresh-btn" onclick="toggleAutoRefresh()" class="refresh-btn">
-        ⏸ Pause Updates
-      </button>
-    </div>
-  </div>
-  
+  <p id="refresh-indicator" role="status"></p>
 </div>
 
 <script src="teams.js"></script>
+<script src="live.js"></script>
 <script src="matchup-modal.js"></script>
 <script src="leaderboard.js"></script>
 </body>

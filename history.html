@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The Classic - Tournament History</title>
-  <link rel="stylesheet" href="css/styles.css?v=20270912">
+  <link rel="stylesheet" href="css/styles.css?v=20270913">
   <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#17306e">
@@ -14,168 +14,6 @@
   <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 
   <style>
-    .year-section {
-      margin-bottom: 60px;
-    }
-
-    .year-section:last-child {
-      margin-bottom: 0;
-    }
-
-    .result-banner {
-      text-align: center;
-      padding: 24px 20px;
-      border-radius: var(--radius-lg);
-      margin-bottom: 24px;
-      background: var(--green-tint);
-      border: 1px solid var(--color-line);
-      border-top: 4px solid var(--masters-green);
-    }
-
-    .result-banner h3 {
-      font-size: clamp(1.4em, 3.5vw, 2em);
-      color: var(--masters-green);
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-
-    .result-banner .final-score {
-      font-size: clamp(1.6em, 4.4vw, 2.6em);
-      font-weight: 800;
-      color: var(--masters-black);
-      margin: 10px 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .final-score .hsc-green-text { color: var(--team-green); }
-    .final-score .hsc-red-text { color: var(--team-red); }
-
-    .result-banner .final-score .winner-score {
-      font-weight: 900;
-    }
-
-    .upcoming-banner {
-      text-align: center;
-      padding: 30px 20px;
-      border-radius: var(--radius-lg);
-      background: rgba(158, 158, 158, 0.1);
-      border: 2px dashed #ccc;
-    }
-
-    .upcoming-banner h3 {
-      font-size: clamp(1.2em, 3vw, 1.6em);
-      color: var(--masters-green);
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-
-    .upcoming-banner p {
-      color: #999;
-      font-size: 1em;
-    }
-
-    .mvp-card {
-      text-align: center;
-      padding: 20px;
-      margin-top: 20px;
-      background: var(--color-surface);
-      border: 1px solid var(--color-line);
-      border-left: 4px solid var(--masters-green);
-      border-radius: var(--radius-md);
-    }
-
-    .mvp-card .mvp-label {
-      font-size: 0.85em;
-      text-transform: uppercase;
-      letter-spacing: 2px;
-      color: var(--masters-green);
-      margin-bottom: 6px;
-    }
-
-    .mvp-card .mvp-name {
-      font-size: clamp(1.4em, 3vw, 1.8em);
-      font-weight: 700;
-      color: var(--masters-green);
-    }
-
-    .history-match {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      gap: 12px;
-      align-items: center;
-      padding: 14px 18px;
-      background: var(--color-card);
-      border: 1px solid rgba(23, 48, 110, 0.15);
-      border-radius: var(--radius-md);
-      margin-bottom: 10px;
-    }
-
-    .history-match .h-player {
-      font-weight: 700;
-      color: var(--masters-green);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .history-match .h-player:first-child {
-      text-align: right;
-      justify-content: flex-end;
-    }
-
-    .history-match .h-player:last-child {
-      text-align: left;
-      justify-content: flex-start;
-    }
-
-    .h-avatar {
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid var(--masters-green);
-      background: var(--color-surface);
-      flex-shrink: 0;
-    }
-
-    .history-match .h-player.h-winner {
-      color: var(--masters-red);
-    }
-
-    .history-match .h-vs {
-      font-size: 0.8em;
-      opacity: 0.5;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-
-    .history-match .h-score {
-      font-size: 0.85em;
-      opacity: 0.7;
-    }
-
-    .tournament-meta {
-      text-align: center;
-      margin-bottom: 20px;
-      font-size: 1em;
-      color: var(--masters-green);
-      opacity: 0.8;
-    }
-
-    .tournament-notes {
-      text-align: center;
-      font-style: italic;
-      opacity: 0.7;
-      margin-top: 16px;
-      font-size: 0.95em;
-    }
-
     /* Classic History (Winners Record) */
     .classic-history {
       margin-top: var(--gap-section);
@@ -284,16 +122,6 @@
       letter-spacing: 0.5px;
     }
 
-    .record-winners span {
-      display: inline;
-    }
-
-    .record-winners .name-separator {
-      color: var(--masters-gold);
-      margin: 0 2px;
-      font-weight: 400;
-    }
-
     .record-rained {
       text-align: center;
       padding: clamp(24px, 4vw, 36px) clamp(20px, 3vw, 28px);
@@ -356,27 +184,6 @@
         padding: 0 8px;
       }
 
-      .history-match {
-        grid-template-columns: 1fr;
-        gap: 4px;
-        text-align: center;
-        padding: 12px 14px;
-      }
-
-      .history-match .h-player:first-child,
-      .history-match .h-player:last-child {
-        text-align: center;
-        justify-content: center;
-      }
-
-      .h-avatar {
-        width: 40px;
-        height: 40px;
-      }
-
-      .upcoming-banner {
-        padding: 24px 16px;
-      }
     }
 
     @media (max-width: 480px) {
@@ -384,10 +191,6 @@
         font-size: 0.9em;
         line-height: 2.2;
         word-spacing: 2px;
-      }
-
-      .record-winners .name-separator {
-        margin: 0 1px;
       }
 
       .record-body {
@@ -403,74 +206,9 @@
       }
     }
 
-    /* Hole-by-hole scorecard (archived rounds) */
-    .h-scorecard {
-      background: var(--color-card);
-      border: 1px solid rgba(23, 48, 110, 0.15);
-      border-radius: var(--radius-md);
-      padding: 12px 14px 14px;
-      margin: -4px 0 14px;
-    }
-    .hsc-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-      margin-bottom: 10px;
-    }
-    .hsc-chip {
-      font-size: 0.8em;
-      font-weight: 700;
-      padding: 3px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(0, 0, 0, 0.1);
-      color: #fff;
-    }
-    .hsc-nine { margin-top: 8px; }
-    .hsc-nine-label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.72em;
-      text-transform: uppercase;
-      letter-spacing: 1.5px;
-      color: var(--masters-green);
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-    .hsc-nine-res {
-      color: var(--masters-red);
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      text-transform: none;
-    }
-    .hsc-row {
-      display: grid;
-      grid-template-columns: repeat(9, 1fr);
-      gap: 3px;
-    }
-    .hsc-cell {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      border-radius: 5px;
-      padding: 4px 0;
-      font-weight: 700;
-      line-height: 1.1;
-      border: 1px solid rgba(0, 0, 0, 0.06);
-    }
-    .hsc-h { font-size: 0.78em; }
-    .hsc-p { font-size: 0.62em; opacity: 0.7; font-weight: 600; }
-    .hsc-green { background: var(--team-green); color: #fff; }
-    .hsc-red { background: var(--team-red); color: #fff; }
-    .hsc-tie { background: #d8d8d8; color: #333; }
-    .hsc-empty { background: #f1f4f2; color: #bbb; }
-    .hsc-none { background: #888; color: #fff; }
-    @media (max-width: 480px) {
-      .hsc-p { display: none; }
-      .hsc-h { font-size: 0.7em; }
-    }
+    .record-body details { margin-top: 12px; }
+    .record-body summary { cursor: pointer; font-weight: 700; }
+    .record-result { padding: 10px 0; border-bottom: 1px solid var(--color-line); }
   </style>
 </head>
 <body>
@@ -502,118 +240,9 @@
     The official record of every Classic. Winners listed are the members of the winning team for that year.
   </p>
 
-  <!-- 2026 (click through for the full recap + hole-by-hole matches) -->
-  <a href="classic-2026.html" class="record-card record-card--link">
-    <div class="record-year-bar">
-      <div class="record-year">2026</div>
-      <div class="record-venue">Farm D'Allie Golf Club</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners &mdash; Team Brock 9&ndash;3</div>
-      <div class="record-winners">
-        <span>Gavin</span><span class="name-separator"> &middot; </span><span>Bel</span><span class="name-separator"> &middot; </span><span>Lane</span><span class="name-separator"> &middot; </span><span>Alex</span><span class="name-separator"> &middot; </span><span>Jordan</span><span class="name-separator"> &middot; </span><span>Brock</span>
-      </div>
-      <div class="record-cta">View recap &amp; hole-by-hole matches &rarr;</div>
-    </div>
-  </a>
-
-  <!-- 2025 -->
-  <div class="record-card">
-    <div class="record-year-bar">
-      <div class="record-year">2025</div>
-      <div class="record-venue">The Wetlands Golf Club</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners</div>
-      <div class="record-winners">
-        <span>Gavin</span><span class="name-separator"> &middot; </span><span>Brock</span><span class="name-separator"> &middot; </span><span>Jared</span><span class="name-separator"> &middot; </span><span>Dexter</span><span class="name-separator"> &middot; </span><span>Lane</span><span class="name-separator"> &middot; </span><span>Austin</span><span class="name-separator"> &middot; </span><span>Slowby</span><span class="name-separator"> &middot; </span><span>Jordan</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2024 -->
-  <div class="record-card record-card--rained">
-    <div class="record-year-bar">
-      <div class="record-year">2024</div>
-      <div class="record-venue">Farm D'Allie Golf Club</div>
-    </div>
-    <div class="record-rained">
-      <div class="record-rained-text">Rained Out</div>
-      <div class="record-rained-sub">No contest held</div>
-    </div>
-  </div>
-
-  <!-- 2023 -->
-  <div class="record-card">
-    <div class="record-year-bar">
-      <div class="record-year">2023</div>
-      <div class="record-venue">The Wetlands Golf Club</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners</div>
-      <div class="record-winners">
-        <span>Hunter</span><span class="name-separator"> &middot; </span><span>Brock</span><span class="name-separator"> &middot; </span><span>Dexter</span><span class="name-separator"> &middot; </span><span>Jordan</span><span class="name-separator"> &middot; </span><span>Austin</span><span class="name-separator"> &middot; </span><span>Colby</span><span class="name-separator"> &middot; </span><span>Gavin</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2022 -->
-  <div class="record-card">
-    <div class="record-year-bar">
-      <div class="record-year">2022</div>
-      <div class="record-venue">Farm D'Allie Golf Club</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners</div>
-      <div class="record-winners">
-        <span>Bel</span><span class="name-separator"> &middot; </span><span>Hunter</span><span class="name-separator"> &middot; </span><span>Austin</span><span class="name-separator"> &middot; </span><span>Colby</span><span class="name-separator"> &middot; </span><span>Alex</span><span class="name-separator"> &middot; </span><span>Bruce</span><span class="name-separator"> &middot; </span><span>Nick</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2021 -->
-  <div class="record-card">
-    <div class="record-year-bar">
-      <div class="record-year">2021</div>
-      <div class="record-venue">Bayou Bend Country Club</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners</div>
-      <div class="record-winners">
-        <span>Jordan</span><span class="name-separator"> &middot; </span><span>Steve</span><span class="name-separator"> &middot; </span><span>Alex</span><span class="name-separator"> &middot; </span><span>Jared</span><span class="name-separator"> &middot; </span><span>Austin</span><span class="name-separator"> &middot; </span><span>Colby</span><span class="name-separator"> &middot; </span><span>Gavin</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2020 -->
-  <div class="record-card">
-    <div class="record-year-bar">
-      <div class="record-year">2020</div>
-      <div class="record-venue">Muni of Lafayette</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners</div>
-      <div class="record-winners">
-        <span>Gavin</span><span class="name-separator"> &middot; </span><span>Colby</span><span class="name-separator"> &middot; </span><span>Dexter</span><span class="name-separator"> &middot; </span><span>Brock</span><span class="name-separator"> &middot; </span><span>Bruce</span><span class="name-separator"> &middot; </span><span>Jared</span><span class="name-separator"> &middot; </span><span>Hunter</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- 2019 -->
-  <div class="record-card">
-    <div class="record-year-bar">
-      <div class="record-year">2019</div>
-      <div class="record-venue">Muni of Lafayette</div>
-    </div>
-    <div class="record-body">
-      <div class="record-winners-label">Winners</div>
-      <div class="record-winners">
-        <span>Gavin</span><span class="name-separator"> &middot; </span><span>Brock</span><span class="name-separator"> &middot; </span><span>Alex</span><span class="name-separator"> &middot; </span><span>Steve</span><span class="name-separator"> &middot; </span><span>Slowby</span>
-      </div>
-    </div>
-  </div>
-
+  <div id="history-container"></div>
 </div>
+<script src="history.js"></script>
 
 </body>
 </html>

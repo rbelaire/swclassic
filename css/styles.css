@@ -202,7 +202,6 @@ body {
   font-size: clamp(1em, 2.5vw, 1.2em);
   margin-top: 20px;
   opacity: 0.85;
-  animation: fadeInUp 1s ease-out 0.5s both;
   color: var(--color-card);
 }
 
@@ -354,7 +353,6 @@ body {
   padding: clamp(10px, 2vw, 14px) clamp(16px, 3vw, 22px);
   border-radius: var(--radius-md);
   border: 2px solid var(--masters-green);
-  animation: fadeInUp 1s ease-out 0.5s both;
   transition: all 0.3s ease;
   min-width: clamp(90px, 15vw, 130px);
   text-align: center;
@@ -3586,7 +3584,7 @@ RESULT:
   color: var(--color-muted);
 }
 .draft-slot__placeholder {
-  color: rgba(0, 103, 71, 0.5);
+  color: var(--color-muted);
   font-style: italic;
   font-size: 0.95em;
   font-family: inherit;
@@ -4306,7 +4304,7 @@ RESULT:
     margin: 0;
   }
 
-  /* Tabs sit in one compact row rather than three stacked full-width blocks. */
+  /* Fit all four admin tabs on small screens. */
   .admin-tabs {
     flex-direction: row;
     gap: 6px;
@@ -4314,7 +4312,9 @@ RESULT:
     border-bottom: none;
   }
   .admin-tab {
-    padding: 10px 6px;
+    min-width: 0;
+    font-size: clamp(0.62rem, 2.8vw, 0.82rem);
+    padding: 12px 2px;
     letter-spacing: 0.5px;
     border-radius: var(--radius-md);
     border: 2px solid var(--masters-green);
@@ -4838,8 +4838,7 @@ RESULT:
    ===================================================================== */
 body.foursome-mode .admin-header,
 body.foursome-mode .admin-stats,
-body.foursome-mode .totals-panel,
-body.foursome-mode #foursome-save-bar { display: none !important; }
+body.foursome-mode .totals-panel { display: none !important; }
 body.foursome-mode .admin-page { padding: 6px 0 0; }
 /* .foursomes is a CSS grid whose implicit column sizes to max-content — the
    18-pill jump strip would blow past the viewport. Make it a plain block so the
@@ -5029,4 +5028,3 @@ body.foursome-mode #tab-scores { margin: 0; }
 .cc-fig { font-family: 'Archivo', system-ui, sans-serif; font-size: clamp(1.3rem, 5vw, 1.8rem); font-weight: 900; color: var(--masters-green); line-height: 1; }
 .cc-lab { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-muted); }
 .course-holes { font-size: 0.85rem; color: var(--color-muted); font-weight: 600; }
-.course-tbd { color: var(--color-muted); font-style: italic; font-size: 0.9rem; margin-top: 10px; }

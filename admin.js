@@ -1,7 +1,7 @@
 /*************************
  * ADMIN CONSOLE
  * The Classic
- * Tabs: Draft | Matchups | Score Entry
+ * Tabs: Setup | Draft | Pairs | Scores
  *************************/
 
 const ADMIN_PASSWORD_HASH = "2d9a49b4c204c1cc6171bc0c0475dd15199036e1dc179884a301744a2672954d";
@@ -83,31 +83,7 @@ function isFoursomeUser() {
   return userRole === "foursome";
 }
 
-// iOS Safari anchors position:fixed to the layout viewport, so the sticky save
-// bar jumps when the browser's toolbar animates in/out on scroll. Pin the bar
-// to the *visual* viewport's bottom so it tracks the toolbar smoothly.
-let barPinInit = false;
-function pinFoursomeBar() {
-  const bar = document.getElementById("foursome-save-bar");
-  if (!bar || bar.style.display === "none") return;
-  const vv = window.visualViewport;
-  if (!vv) { bar.style.bottom = "0px"; return; }
-  const offset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
-  bar.style.bottom = offset + "px";
-}
-function initBarPinning() {
-  pinFoursomeBar();
-  if (barPinInit) return;
-  barPinInit = true;
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", pinFoursomeBar);
-    window.visualViewport.addEventListener("scroll", pinFoursomeBar);
-  }
-  window.addEventListener("scroll", pinFoursomeBar, { passive: true });
-  window.addEventListener("orientationchange", () => setTimeout(pinFoursomeBar, 250));
-}
-
-function showAdmin() {
+function showAdmin(initialData) {
   document.getElementById("login-overlay").classList.add("hidden");
   document.getElementById("admin-app").style.display = "";
 
@@ -126,14 +102,8 @@ function showAdmin() {
     if (eyebrow) eyebrow.textContent = `Foursome ${userFoursome + 1} Scorer`;
     if (title) title.textContent = `Foursome ${userFoursome + 1}`;
     if (subtitle) subtitle.textContent = "Enter hole-by-hole scores for your matches.";
-    // Foursome scorers use the one-hole stepper: its own Next-Hole button saves,
-    // so the sticky save bar and the page header/stat panels are hidden (CSS via
-    // body.foursome-mode) to keep everything on one no-scroll screen.
+    // Next Hole saves from the one-hole stepper.
     document.body.classList.add("foursome-mode");
-    const saveBar = document.getElementById("foursome-save-bar");
-    if (saveBar) saveBar.style.display = "none";
-    const saveBtn = document.getElementById("save-btn");
-    if (saveBtn) saveBtn.style.display = "none";
   } else {
     document.body.classList.remove("foursome-mode");
     if (tabBar) tabBar.style.display = "";
@@ -144,15 +114,21 @@ function showAdmin() {
     if (subtitle) subtitle.textContent = "Draft players, build matchups, and enter scores.";
   }
 
-  loadData();
+  loadData(initialData);
 }
 
 function logout() {
+  if (pendingSave) return showToast("Wait for the save to finish.", "error");
   if (hasUnsavedChanges && !confirm("You have unsaved changes. Log out anyway?")) return;
   localStorage.removeItem("adminAuth");
   localStorage.removeItem("adminUser");
   localStorage.removeItem("adminLoginTime");
   adminUser = "";
+  data = null;
+  foursomeHole = null;
+  render._initialized = false;
+  renderEventSetup._done = false;
+  document.getElementById("save-reminder").style.display = "none";
   hasUnsavedChanges = false;
   document.getElementById("admin-app").style.display = "none";
   document.getElementById("login-overlay").classList.remove("hidden");
@@ -185,9 +161,7 @@ async function tryTokenLogin() {
   localStorage.setItem("adminLoginTime", Date.now().toString());
   try { localStorage.setItem("foursomeToken", token); } catch (e) {}
   applyRole();
-  data = json;
-  loadedLastUpdated = json.meta && json.meta.lastUpdated ? json.meta.lastUpdated : null;
-  showAdmin();
+  showAdmin(json);
   // Strip the token from the URL so it isn't bookmarked or shared onward
   try {
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -215,12 +189,13 @@ async function tryTokenLogin() {
  * LOAD DATA
  *************************/
 let data;
-const DATA_CACHE_KEY = "classicAdminData_v4";
-const LEADERBOARD_CACHE_KEY = "classicLeaderboardData_v4";
+const dataKey = () => isFoursomeUser() ? `classicGroupData:${userFoursome}` : "classicAdminData_v4";
+const unsavedKey = () => isFoursomeUser() ? `classicGroupUnsaved:${userFoursome}` : "classicUnsaved";
+
 
 function getCachedData() {
   try {
-    const cached = localStorage.getItem(DATA_CACHE_KEY);
+    const cached = localStorage.getItem(dataKey());
     return cached ? JSON.parse(cached) : null;
   } catch (error) {
     console.warn("Unable to read cached data.", error);
@@ -230,24 +205,10 @@ function getCachedData() {
 
 function saveCachedData(updatedData) {
   try {
-    localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(updatedData));
+    localStorage.setItem(dataKey(), JSON.stringify(updatedData));
   } catch (error) {
     console.warn("Unable to cache data.", error);
   }
-}
-
-function saveLeaderboardCache(updatedData) {
-  try {
-    localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(updatedData));
-  } catch (error) {
-    console.warn("Unable to cache leaderboard data.", error);
-  }
-}
-
-function isNewerData(nextData, currentData) {
-  if (!currentData?.meta?.lastUpdated) return true;
-  if (!nextData?.meta?.lastUpdated) return false;
-  return Date.parse(nextData.meta.lastUpdated) >= Date.parse(currentData.meta.lastUpdated);
 }
 
 function validateData(d) {
@@ -281,29 +242,21 @@ function validateData(d) {
   return errors;
 }
 
-// Read current scores from /api/data (straight from GitHub, updated within
-// seconds of any save) so a phone taking over scoring loads the latest holes
-// immediately; fall back to the statically served ./data.json.
-function fetchLiveData() {
-  return fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" })
-    .then(res => {
-      if (!res.ok) return Promise.reject(new Error("api/data " + res.status));
-      return res.json();
-    })
-    .catch(() =>
-      fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" }).then(res => res.json())
-    );
-}
-
-function loadData() {
+function loadData(initialData) {
   const cached = getCachedData();
+  hasUnsavedChanges = false;
   if (cached) {
+    try { hasUnsavedChanges = localStorage.getItem(unsavedKey()) === "1"; } catch {}
+    if (hasUnsavedChanges) {
+      document.getElementById("save-reminder").style.display = "block";
+      showToast("Unsaved edits restored. Save to upload.", "error");
+    }
     data = cached;
     loadedLastUpdated = cached.meta?.lastUpdated || null;
     render();
   }
 
-  fetchLiveData()
+  (initialData ? Promise.resolve(initialData) : fetchLiveData())
     .then(json => {
       const errors = validateData(json);
       if (errors.length > 0) {
@@ -312,9 +265,7 @@ function loadData() {
         return;
       }
       // Don't clobber in-progress edits that haven't been saved yet.
-      let hasLocalUnsaved = false;
-      try { hasLocalUnsaved = localStorage.getItem("classicUnsaved") === "1"; } catch (e) {}
-      if (data && hasLocalUnsaved) return;
+      if (hasUnsavedChanges) return;
       if (!data || isNewerData(json, data)) {
         data = json;
         loadedLastUpdated = json.meta?.lastUpdated || null;
@@ -324,7 +275,8 @@ function loadData() {
       }
     })
     .catch(err => {
-      alert("Error loading tournament data. Please refresh.");
+      if (cached) showToast("Offline — using the last data on this device.", "error");
+      else alert("Error loading tournament data. Please refresh.");
       console.error(err);
     });
 }
@@ -355,7 +307,7 @@ function detectDefaultTab() {
   if (ClassicTeams.draftStatus(data).state !== "complete") return "draft";
 
   // All drafted but no matchups set -> Matchups tab
-  const hasMatchups = data.matches.some(m => m.playerIds[0] && m.playerIds[1]);
+  const hasMatchups = data.matches.every(isValidMatchup);
   if (!hasMatchups) return "matchups";
 
   // Matchups set -> Score Entry tab
@@ -388,7 +340,9 @@ function render() {
       }
     }
 
-    if (activeTab === "draft") {
+    if (activeTab === "setup") {
+      renderEventSetup();
+    } else if (activeTab === "draft") {
       renderDraft();
     } else if (activeTab === "matchups") {
       renderMatchupBuilder();
@@ -407,7 +361,6 @@ function render() {
  * DRAFT TAB
  *************************/
 function renderDraft() {
-  renderEventSetup();
   const T = ClassicTeams(data);
   const gh = document.getElementById("admin-team-green-header");
   const rh = document.getElementById("admin-team-red-header");
@@ -421,7 +374,7 @@ function renderDraft() {
   const { state, text } = ClassicTeams.draftStatus(data);
   const status = document.getElementById("admin-draft-status");
   status.className = `draft-status draft-status--${state}`;
-  status.textContent = state === "complete" ? "Draft complete — open Matchups to build pairings" : text;
+  status.textContent = state === "complete" ? "Draft complete — open Pairs" : text;
 
   // Team columns
   renderAdminTeamColumn("admin-team-green-slots", teamGreen, teamPickLimit());
@@ -561,12 +514,12 @@ function renderMatchupBuilder() {
     });
   });
 
-  const matchSlots = teamPickLimit() + 1; // drafted players + captain
+  const matchSlots = ClassicTeams.teamSize(data);
   const allAssigned = assignedGreen.size === matchSlots && assignedRed.size === matchSlots;
   if (statusEl) {
     if (allAssigned) {
       statusEl.className = "draft-status draft-status--complete";
-      statusEl.textContent = "All matchups set! Switch to Score Entry to enter results.";
+      statusEl.textContent = "Pairs ready — open Scores to enter results.";
     } else {
       statusEl.className = "draft-status draft-status--live";
       statusEl.textContent = `Assign pairs to each match (${assignedGreen.size + assignedRed.size}/${matchSlots * 2} players assigned)`;
@@ -643,37 +596,11 @@ function updateMatchupPlayer(matchIndex, side, slot, playerId) {
  * SCORE ENTRY TAB
  *************************/
 function renderStats() {
-  // Hide stats and totals for foursome users
-  const statsSection = document.querySelector(".admin-stats");
-  const totalsSection = document.querySelector(".totals-panel");
-  if (isFoursomeUser()) {
-    if (statsSection) statsSection.style.display = "none";
-    if (totalsSection) totalsSection.style.display = "none";
-    return;
-  }
-  if (statsSection) statsSection.style.display = "";
-  if (totalsSection) totalsSection.style.display = "";
-
-  let complete = 0;
-  let inProgress = 0;
-  let notStarted = 0;
-
-  data.matches.forEach(match => {
-    const front = match.points.front9;
-    const back = match.points.back9;
-
-    if (front !== null && back !== null) {
-      complete++;
-    } else if (front !== null || back !== null) {
-      inProgress++;
-    } else {
-      notStarted++;
-    }
-  });
-
-  const totalMatches = data.matches.length;
-  const progress = Math.round((complete / totalMatches) * 100);
-
+  const statuses = data.matches.map(match => ClassicTeams.score(match).status);
+  const complete = statuses.filter(s => s === "complete").length;
+  const inProgress = statuses.filter(s => s === "in_progress").length;
+  const notStarted = statuses.length - complete - inProgress;
+  const progress = Math.round(complete / statuses.length * 100);
   document.getElementById("stat-complete").textContent = complete;
   document.getElementById("stat-in-progress").textContent = inProgress;
   document.getElementById("stat-not-started").textContent = notStarted;
@@ -681,7 +608,7 @@ function renderStats() {
 }
 
 function renderTotals() {
-  const totals = calculateTotals();
+  const totals = ClassicTeams.totals(data);
   const T = ClassicTeams(data);
 
   const gName = document.getElementById("total-green-name");
@@ -705,65 +632,21 @@ function renderTotals() {
   }
 }
 
-function calculateTotals() {
-  const T = ClassicTeams(data);
-  const totals = { green: 0, red: 0 };
-
-  data.matches.forEach(match => {
-    const [p1, p2] = match.playerIds;
-    if (!p1 || !p2) return;
-
-    const s1 = T.sideOf(data.players[p1]);
-    const s2 = T.sideOf(data.players[p2]);
-    if (!s1 || !s2) return;
-
-    ClassicTeams.POINT_KEYS.forEach(key => {
-      const v = match.points[key];
-      if (v === null || v === undefined) return;
-      totals[s1] += v;
-      totals[s2] += 1 - v;
-    });
-  });
-
-  return totals;
-}
-
 function renderFoursomes() {
   const container = document.getElementById("foursomes");
   container.innerHTML = "";
 
-  // One 2v2 match per foursome.
-  const foursomes = data.matches.map(m => [m]);
-
-  foursomes.forEach((matches, foursomeIndex) => {
-    // Foursome users only see their own foursome
-    if (isFoursomeUser() && foursomeIndex !== userFoursome) return;
-
-    const foursomeDiv = document.createElement("div");
-    foursomeDiv.className = "foursome-container";
-
-    if (!isFoursomeUser()) {
-      const title = document.createElement("div");
-      title.className = "foursome-title";
-      title.textContent = `Foursome ${foursomeIndex + 1}`;
-      foursomeDiv.appendChild(title);
-    }
-
-    matches.forEach((match, localIndex) => {
-      const matchIndex = foursomeIndex + localIndex;
-      foursomeDiv.appendChild(buildMatch(match, matchIndex));
-    });
-
-    container.appendChild(foursomeDiv);
+  data.matches.forEach((match, index) => {
+    const group = document.createElement("div");
+    group.className = "foursome-container";
+    const title = document.createElement("div");
+    title.className = "foursome-title";
+    title.textContent = `Foursome ${index + 1}`;
+    group.append(title, buildMatch(match, index));
+    container.appendChild(group);
   });
 }
 
-/*************************
- * FOURSOME ONE-HOLE STEPPER
- * A phone-first scorer: one hole on screen at a time, both of the foursome's
- * matches with big tap buttons, a strip to jump back and edit any hole, and a
- * Next-Hole button that saves as it advances. No scrolling required.
- *************************/
 let foursomeHole = null; // 1..18, the hole currently on screen
 
 function fsMatchesForUser() {
@@ -796,7 +679,7 @@ function renderFoursomeStepper() {
   if (!container) return;
   if (foursomeHole === null) foursomeHole = fsFirstOpenHole();
   const h = foursomeHole;
-  const par = COURSE_PARS[h];
+  const par = holePar(h);
   const nineName = h <= 9 ? "Front 9 \u00b7 Scramble" : "Back 9 \u00b7 Alternate Shot";
   const ms = fsMatchesForUser();
 
@@ -836,9 +719,9 @@ function renderFoursomeStepper() {
       <div class="fs-card" style="--cL:${cL};--cR:${cR}">
         <div class="fs-cardtop"><span class="fs-mtitle">Match ${match.id}</span></div>
         <div class="fs-btns">
-          <button class="fs-btn fs-btn--l ${v === 1 ? "active" : ""}" onclick="fsSetResult(${i}, ${h}, 1)">${p1Name}</button>
-          <button class="fs-btn fs-btn--tie ${v === 0.5 ? "active" : ""}" onclick="fsSetResult(${i}, ${h}, 0.5)">Tie</button>
-          <button class="fs-btn fs-btn--r ${v === 0 ? "active" : ""}" onclick="fsSetResult(${i}, ${h}, 0)">${p2Name}</button>
+          <button class="fs-btn fs-btn--l ${v === 1 ? "active" : ""}" onclick="setHoleResult(${i}, ${h}, 1)">${p1Name}</button>
+          <button class="fs-btn fs-btn--tie ${v === 0.5 ? "active" : ""}" onclick="setHoleResult(${i}, ${h}, 0.5)">Tie</button>
+          <button class="fs-btn fs-btn--r ${v === 0 ? "active" : ""}" onclick="setHoleResult(${i}, ${h}, 0)">${p2Name}</button>
         </div>
       </div>`;
   });
@@ -862,22 +745,6 @@ function renderFoursomeStepper() {
 }
 
 // Set a hole result for one match and refresh the stepper in place.
-function fsSetResult(matchIndex, holeNum, value) {
-  const match = data.matches[matchIndex];
-  if (!match.points.holes) {
-    match.points.holes = {};
-    for (let i = 1; i <= 18; i++) match.points.holes[i] = null;
-  }
-  match.points.holes[holeNum] = (match.points.holes[holeNum] === value) ? null : value;
-  match.points.front9 = calculateNineFromHoles(match.points.holes, 1, 9);
-  match.points.back9 = calculateNineFromHoles(match.points.holes, 10, 18);
-  match.points.total = calculateNineFromHoles(match.points.holes, 1, 18);
-  const f = match.points.front9, b = match.points.back9;
-  match.status = (f !== null && b !== null) ? "complete" : (f !== null || b !== null) ? "in_progress" : "not_started";
-  markUnsaved();
-  renderFoursomeStepper();
-}
-
 // Navigation saves any pending changes on the way (Next Hole doubles as Save).
 function fsGoHole(n) {
   if (hasUnsavedChanges) saveData();
@@ -898,8 +765,7 @@ function buildMatch(match, matchIndex) {
 
   const front = match.points.front9;
   const back = match.points.back9;
-  const holes = match.points.holes || {};
-  const bothDecided = nineState(holes, 1, 9).decided && nineState(holes, 10, 18).decided && nineState(holes, 1, 18).decided;
+  const bothDecided = ClassicTeams.score(match).decided;
   const closed = !!match.closed;
   const anyPlayed = front !== null || back !== null;
 
@@ -946,7 +812,7 @@ function buildMatch(match, matchIndex) {
     </div>
   `;
 
-  const playerSelects = isFoursomeUser() ? '' : `
+  const playerSelects = `
       <div class="teams-row">
         <div class="team-select-box team-green">
           <label>${escapeHTML(ClassicTeams(data).green.label)} Pair</label>
@@ -1001,33 +867,13 @@ function buildTeamSelect(match, side, slot, matchIndex, team) {
   return html;
 }
 
-function buildScoreSelect(match, key, matchIndex, valid) {
-  const selectId = `score-${matchIndex}-${key}`;
-  const disabled = !valid ? 'disabled' : '';
-
-  const T = ClassicTeams(data);
-  const p1Name = escapeHTML(ClassicTeams.pairName(match, 0, data.players) || `${T.green.label} Pair`);
-  const p2Name = escapeHTML(ClassicTeams.pairName(match, 1, data.players) || `${T.red.label} Pair`);
-
-  let html = `<select id="${selectId}" onchange="updateScore(${matchIndex}, '${key}', this.value)" ${disabled}>`;
-  html += '<option value="">-- Select Winner --</option>';
-  html += `<option value="1"${match.points[key] === 1 ? ' selected' : ''}>${p1Name} Wins</option>`;
-  html += `<option value="0.5"${match.points[key] === 0.5 ? ' selected' : ''}>Tie</option>`;
-  html += `<option value="0"${match.points[key] === 0 ? ' selected' : ''}>${p2Name} Wins</option>`;
-  html += '</select>';
-
-  return html;
-}
-
 /*************************
  * HOLE-BY-HOLE SCORING
  *************************/
 
-// Course par data for quick lookup
-const COURSE_PARS = {
-  1: 5, 2: 4, 3: 3, 4: 5, 5: 4, 6: 4, 7: 3, 8: 4, 9: 4,
-  10: 4, 11: 5, 12: 4, 13: 3, 14: 4, 15: 4, 16: 4, 17: 3, 18: 5
-};
+function holePar(hole) {
+  return data.course?.[hole <= 9 ? "front9" : "back9"]?.[hole]?.par ?? "—";
+}
 
 // Derive the hole winner from the two team scores: 1 = p1 (Team Red pair),
 // 0 = p2 (Team Blue pair), 0.5 tie. No handicap strokes in the 2v2 format.
@@ -1051,39 +897,11 @@ function setHoleGross(matchIndex, holeNum, playerIndex, value) {
   pair[playerIndex] = v;
   match.points.gross[holeNum] = pair;
 
-  // If both team scores are in, auto-set the hole winner.
-  const derived = winnerFromGross(match, holeNum, pair[0], pair[1]);
-  if (derived !== null) {
-    if (!match.points.holes) { match.points.holes = {}; for (let i = 1; i <= 18; i++) match.points.holes[i] = null; }
-    match.points.holes[holeNum] = derived;
-    match.points.front9 = calculateNineFromHoles(match.points.holes, 1, 9);
-    match.points.back9 = calculateNineFromHoles(match.points.holes, 10, 18);
-    match.points.total = calculateNineFromHoles(match.points.holes, 1, 18);
-    const f = match.points.front9, b = match.points.back9;
-    match.status = (f !== null && b !== null) ? "complete" : (f !== null || b !== null) ? "in_progress" : "not_started";
+  if (pair.every(v => v !== null) || v === null) {
+    ClassicTeams.recordHole(match, holeNum, winnerFromGross(match, holeNum, ...pair));
   }
   markUnsaved();
   updateMatchInPlace(matchIndex);
-}
-
-// Per-nine standing: who leads, and whether the nine is mathematically
-// clinched (the lead exceeds the holes left in that nine), which makes the
-// remaining holes dead — no need to score them.
-function nineState(holes, start, end) {
-  let w1 = 0, w2 = 0, played = 0;
-  for (let h = start; h <= end; h++) {
-    const v = holes ? holes[h] : null;
-    if (v === 1) { w1++; played++; }
-    else if (v === 0) { w2++; played++; }
-    else if (v === 0.5) { played++; }
-  }
-  const total = end - start + 1;
-  const remaining = total - played;
-  const lead = w1 - w2;
-  const clinched = played > 0 && Math.abs(lead) > remaining;
-  const decided = clinched || played === total; // full play (incl. a halved nine) also decides it
-  const leader = lead > 0 ? 1 : lead < 0 ? 0 : 0.5; // 1 = p1, 0 = p2, 0.5 = level
-  return { w1, w2, played, remaining, lead, clinched, decided, leader };
 }
 
 function nineSummaryText(st, p1Name, p2Name) {
@@ -1100,9 +918,7 @@ function buildHoleByHoleGrid(match, matchIndex) {
   const p2Name = escapeHTML(ClassicTeams.pairName(match, 1, data.players) || "Blue");
   const holes = match.points.holes || {};
 
-  const f9 = nineState(holes, 1, 9);
-  const b9 = nineState(holes, 10, 18);
-  const t18 = nineState(holes, 1, 18);
+  const { front9: f9, back9: b9, total: t18 } = ClassicTeams.score(match);
 
   let html = `<div class="hole-scoring-section">`;
 
@@ -1162,7 +978,7 @@ function buildHoleByHoleGrid(match, matchIndex) {
 }
 
 function buildHoleRow(holeNum, value, p1Name, p2Name, matchIndex, grossMode, gross, redundant) {
-  const par = COURSE_PARS[holeNum];
+  const par = holePar(holeNum);
   const isP1 = value === 1;
   const isHalved = value === 0.5;
   const isP2 = value === 0;
@@ -1196,26 +1012,11 @@ function buildHoleRow(holeNum, value, p1Name, p2Name, matchIndex, grossMode, gro
 
 function setHoleResult(matchIndex, holeNum, value) {
   const match = data.matches[matchIndex];
-  if (!match.points.holes) {
-    match.points.holes = {};
-    for (let i = 1; i <= 18; i++) match.points.holes[i] = null;
-  }
-
-  // Tapping the already-selected result clears it (toggle off); otherwise set it.
-  match.points.holes[holeNum] = (match.points.holes[holeNum] === value) ? null : value;
-
-  // Auto-calculate front9 and back9
-  match.points.front9 = calculateNineFromHoles(match.points.holes, 1, 9);
-  match.points.back9 = calculateNineFromHoles(match.points.holes, 10, 18);
-  match.points.total = calculateNineFromHoles(match.points.holes, 1, 18);
-
-  // Keep the stored status in step with the scores
-  const f = match.points.front9, b = match.points.back9;
-  match.status = (f !== null && b !== null) ? "complete"
-    : (f !== null || b !== null) ? "in_progress" : "not_started";
-
+  const current = match.points.holes?.[holeNum];
+  ClassicTeams.recordHole(match, holeNum, current === value ? null : value);
   markUnsaved();
-  updateMatchInPlace(matchIndex);
+  if (isFoursomeUser()) renderFoursomeStepper();
+  else updateMatchInPlace(matchIndex);
 }
 
 // Update only the hole buttons and nine-result summary for a match
@@ -1240,9 +1041,7 @@ function updateMatchInPlace(matchIndex) {
   });
 
   // Update the nine-result summary bar (clinch-aware) and dim dead holes.
-  const f9 = nineState(holes, 1, 9);
-  const b9 = nineState(holes, 10, 18);
-  const t18 = nineState(holes, 1, 18);
+  const { front9: f9, back9: b9, total: t18 } = ClassicTeams.score(match);
 
   const nineValues = matchEl.querySelectorAll('.nine-result-value');
   if (nineValues[0]) {
@@ -1272,7 +1071,7 @@ function updateMatchInPlace(matchIndex) {
   // Update match header status badge (Final once both nines are decided).
   const front = match.points.front9;
   const back = match.points.back9;
-  const bothDecided = f9.decided && b9.decided && nineState(holes, 1, 18).decided;
+  const bothDecided = f9.decided && b9.decided && t18.decided;
   const closed = !!match.closed;
   let status = 'not-started';
   let statusText = 'Not Started';
@@ -1297,49 +1096,9 @@ function updateMatchInPlace(matchIndex) {
   }
 
   // Also update the totals panel (non-destructive)
-  if (!isFoursomeUser()) renderTotals();
+  if (!isFoursomeUser()) { renderTotals(); renderStats(); }
 }
 
-function calculateNineFromHoles(holes, startHole, endHole) {
-  if (!holes) return null;
-
-  let p1Wins = 0;
-  let p2Wins = 0;
-  let anyPlayed = false;
-
-  for (let h = startHole; h <= endHole; h++) {
-    const v = holes[h];
-    if (v === null || v === undefined) continue;
-    anyPlayed = true;
-    if (v === 1) p1Wins++;
-    else if (v === 0) p2Wins++;
-    // 0.5 = halved, doesn't count for either
-  }
-
-  if (!anyPlayed) return null;
-  if (p1Wins > p2Wins) return 1;
-  if (p2Wins > p1Wins) return 0;
-  return 0.5;
-}
-
-function countHolesPlayed(holes, startHole, endHole) {
-  if (!holes) return 0;
-  let count = 0;
-  for (let h = startHole; h <= endHole; h++) {
-    if (holes[h] !== null && holes[h] !== undefined) count++;
-  }
-  return count;
-}
-
-function formatNineResult(result, p1Name, p2Name, holesPlayed) {
-  if (result === null) return holesPlayed > 0 ? `In progress (${holesPlayed} holes)` : 'Not started';
-  if (result === 1) return `${p1Name} wins (${holesPlayed} holes)`;
-  if (result === 0) return `${p2Name} wins (${holesPlayed} holes)`;
-  return `Halved (${holesPlayed} holes)`;
-}
-
-// A valid 2v2 match has two different players on each side, every player on
-// the side's own team, and the two sides on opposite teams.
 function isValidMatchup(match) {
   const sideTeams = [0, 1].map(side => {
     const ids = ClassicTeams.pairIds(match, side);
@@ -1359,34 +1118,11 @@ function updatePlayer(matchIndex, side, slot, playerId) {
   render();
 }
 
-function updateScore(matchIndex, key, value) {
-  data.matches[matchIndex].points[key] = value === "" ? null : Number(value);
-  markUnsaved();
-  render();
-}
-
 function clearAll() {
   if (!confirm("Reset EVERYTHING? This will undo the draft, matchups, and all scores.")) return;
   if (!confirm("Are you sure? This cannot be undone without re-drafting.")) return;
 
-  // Reset all players to undrafted (except captains, who keep their team slot)
-  Object.values(data.players).forEach(p => {
-    if (!p.captain) p.team = null;
-  });
-
-  // Reset all matches
-  data.matches.forEach(match => {
-    match.playerIds = [null, null];
-    match.partnerIds = [null, null];
-    match.points.front9 = null;
-    match.points.back9 = null;
-    match.points.total = null;
-    if (match.points.holes) {
-      for (let i = 1; i <= 18; i++) match.points.holes[i] = null;
-    }
-    match.status = "not_started";
-  });
-  if (data.meta) data.meta.scoreLog = [];
+  resetRound();
 
   markUnsaved();
   render._initialized = false;
@@ -1401,24 +1137,37 @@ function clearAll() {
 // stale cached copy (loadData skips the network while classicUnsaved is set).
 function discardAndReload() {
   hasUnsavedChanges = false;
-  try { localStorage.removeItem("classicUnsaved"); } catch (e) {}
-  try { localStorage.removeItem(DATA_CACHE_KEY); } catch (e) {}
+  try { localStorage.removeItem(unsavedKey()); } catch (e) {}
+  try { localStorage.removeItem(dataKey()); } catch (e) {}
   loadedLastUpdated = null;
   data = null;
   render._initialized = false;
+  renderEventSetup._done = false;
   showToast("Loading the latest…");
   loadData();
 }
 
+function resetScore(match) {
+  match.points = { front9: null, back9: null, total: null, holes: {} };
+  match.status = "not_started";
+  match.closed = false;
+}
+
+function resetRound() {
+  for (const player of Object.values(data.players)) {
+    if (!player.captain) player.team = null;
+  }
+  for (const match of data.matches) {
+    match.playerIds = [null, null];
+    match.partnerIds = [null, null];
+    resetScore(match);
+  }
+  data.meta.scoreLog = [];
+}
+
 function clearMatch(matchIndex) {
   if (!confirm("Clear all scores for this match?")) return;
-  const match = data.matches[matchIndex];
-  match.points.front9 = null;
-  match.points.back9 = null;
-  match.points.total = null;
-  if (match.points.holes) {
-    for (let i = 1; i <= 18; i++) match.points.holes[i] = null;
-  }
+  resetScore(data.matches[matchIndex]);
   markUnsaved();
   render();
 }
@@ -1440,6 +1189,7 @@ function toggleCloseMatch(matchIndex) {
   const match = data.matches[matchIndex];
   if (!match) return;
   match.closed = !match.closed;
+  match.status = ClassicTeams.score(match).status;
   expandedMatches.add(matchIndex); // keep it open so the change is visible
   markUnsaved();
   render();
@@ -1448,12 +1198,14 @@ function toggleCloseMatch(matchIndex) {
 /*************************
  * UNSAVED CHANGES
  *************************/
+let revision = 0;
 function markUnsaved() {
+  revision++;
   hasUnsavedChanges = true;
   // Persist in-progress edits to this device so a reload or dead-zone doesn't
   // lose them; the flag tells loadData not to overwrite them from the server.
   try { if (typeof data !== "undefined" && data) saveCachedData(data); } catch (e) {}
-  try { localStorage.setItem("classicUnsaved", "1"); } catch (e) {}
+  try { localStorage.setItem(unsavedKey(), "1"); } catch (e) {}
   document.getElementById("save-reminder").style.display = "block";
   const btn = document.getElementById("save-btn");
   if (btn) {
@@ -1461,15 +1213,13 @@ function markUnsaved() {
     btn.style.background = "#c22e2e";
     btn.style.color = "#fff";
   }
-  const status = document.getElementById("foursome-save-status");
-  if (status) status.textContent = "Unsaved changes";
   const fss = document.getElementById("fs-savestatus");
   if (fss) fss.textContent = "Unsaved";
 }
 
 function markSaved() {
   hasUnsavedChanges = false;
-  try { localStorage.removeItem("classicUnsaved"); } catch (e) {}
+  try { localStorage.removeItem(unsavedKey()); } catch (e) {}
   document.getElementById("save-reminder").style.display = "none";
   const btn = document.getElementById("save-btn");
   if (btn) {
@@ -1477,8 +1227,6 @@ function markSaved() {
     btn.style.background = "";
     btn.style.color = "";
   }
-  const status = document.getElementById("foursome-save-status");
-  if (status) status.textContent = "Saved ✓";
   const fss = document.getElementById("fs-savestatus");
   if (fss) fss.textContent = "Saved ✓";
 }
@@ -1523,106 +1271,64 @@ window.addEventListener('keydown', (e) => {
 /*************************
  * SAVE DATA
  *************************/
-function saveData(force) {
-  const foursomeMode = isFoursomeUser();
-  const saveBtn = document.getElementById(foursomeMode ? 'foursome-save-btn' : 'save-btn');
-  const originalText = saveBtn ? saveBtn.textContent : "Save";
-
-  // Sends the current data to the server. Foursome scorers tag their group so
-  // the server merges only their two matches — concurrent groups never clobber
-  // each other. The admin sends a full document guarded by the optimistic lock.
-  const postSave = () => {
-    if (saveBtn) saveBtn.textContent = "Saving...";
-    data.meta.lastUpdated = new Date().toISOString();
-
-    return fetch("/api/save", {
+// Serialize saves. A response only acknowledges the edits in its own snapshot.
+let pendingSave;
+async function upload(force = false) {
+  if (pendingSave) {
+    await pendingSave;
+    if (!hasUnsavedChanges) return;
+    return upload(force);
+  }
+  const version = revision;
+  const group = isFoursomeUser() ? userFoursome : null;
+  const snapshot = structuredClone(data);
+  const button = document.getElementById("save-btn");
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = "Saving…";
+  pendingSave = (async () => {
+    const res = await fetch("/api/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         password: ADMIN_PASSWORD_HASH,
         adminPassword: localStorage.getItem("adminPass") || "",
         foursomeToken: localStorage.getItem("foursomeToken") || "",
-        // A forced save (e.g. Clear All) intentionally overwrites whatever is on
-        // the server, so it skips the optimistic lock.
         expectedLastUpdated: force ? null : loadedLastUpdated,
-        foursome: foursomeMode ? userFoursome : null,
-        data: data
+        foursome: group,
+        data: snapshot
       })
-    })
-      .then(async res => {
-        const text = await res.text();
-        let resp;
-        try { resp = JSON.parse(text); }
-        catch (e) { resp = { error: `HTTP ${res.status}: ${(text || "no response").slice(0, 140)}` }; }
-        if (!res.ok && !resp.error) resp.error = `HTTP ${res.status}`;
-        return resp;
-      })
-      .then(resp => {
-        if (resp.success) {
-          loadedLastUpdated = resp.lastUpdated || data.meta.lastUpdated;
-          if (data.meta) data.meta.lastUpdated = loadedLastUpdated;
-          markSaved();
-          saveCachedData(data);
-          saveLeaderboardCache(data);
-          showToast("Saved successfully!");
-        } else {
-          const msg = resp.error || "Save failed";
-          const friendly = /\bconflict\b/i.test(msg) ? "Save conflict — reload to get the latest, then re-enter."
-            : "Save failed: " + msg;
-          throw new Error(friendly);
-        }
-        if (saveBtn) { saveBtn.textContent = originalText; saveBtn.disabled = false; }
-      });
-  };
-
-  if (saveBtn) { saveBtn.textContent = "Checking..."; saveBtn.disabled = true; }
-
-  // Foursome scorers save straight through (server-side per-group merge is
-  // conflict-free). The admin does a client-side pre-check on the whole file.
-  if (foursomeMode) {
-    postSave().catch(err => {
-      console.error(err);
-      showToast(!navigator.onLine
-        ? "Offline — scores are saved on this phone and will upload when you reconnect."
-        : (err.message || "Save failed — check your connection."), "error");
-      if (saveBtn) { saveBtn.textContent = originalText; saveBtn.disabled = false; }
     });
-    return;
+    const result = await res.json();
+    if (!res.ok || !result.success) throw new Error(result.error || `Save failed (HTTP ${res.status})`);
+    loadedLastUpdated = result.lastUpdated;
+    data.meta.lastUpdated = result.lastUpdated;
+    data.meta.scoreLog = result.scoreLog || data.meta.scoreLog;
+    snapshot.meta = { ...snapshot.meta, lastUpdated: result.lastUpdated, scoreLog: result.scoreLog };
+    if (group === null) saveLeaderboardCache(snapshot);
+    saveCachedData(data);
+    if (revision === version) markSaved();
+  })();
+  try {
+    await pendingSave;
+  } finally {
+    pendingSave = null;
+    button.textContent = label;
+    button.disabled = false;
   }
+}
 
-  // A forced save (Clear All) skips the client-side conflict pre-check too.
-  if (force) {
-    postSave().catch(err => {
-      console.error(err);
-      showToast(err.message || "Save failed — check your connection.", "error");
-      if (saveBtn) { saveBtn.textContent = originalText; saveBtn.disabled = false; }
-    });
-    return;
+async function saveData(force = false) {
+  try {
+    await upload(force);
+    if (!hasUnsavedChanges) showToast("Saved");
+  } catch (error) {
+    if (/conflict/i.test(error.message)) {
+      if (confirm("The live data changed. Discard your edits and reload the latest scores?")) discardAndReload();
+    } else {
+      showToast(navigator.onLine ? error.message : "Offline — retrying when connected.", "error");
+    }
   }
-
-  fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" })
-    .then(res => res.json())
-    .then(serverData => {
-      const serverTimestamp = serverData.meta?.lastUpdated;
-      if (loadedLastUpdated && serverTimestamp && serverTimestamp !== loadedLastUpdated) {
-        if (saveBtn) { saveBtn.textContent = originalText; saveBtn.disabled = false; }
-        // Offer a one-tap recovery instead of a dead-end: pull the latest from
-        // the server (discarding this screen's unsaved edits) so the admin isn't
-        // stuck when the data changed underneath them (e.g. after a reset).
-        if (confirm("The live data changed since this page loaded (someone saved, or it was reset).\n\nLoad the latest now? Unsaved changes on this screen will be discarded.")) {
-          discardAndReload();
-        }
-        return;
-      }
-      return postSave();
-    })
-    .catch(err => {
-      console.error(err);
-      showToast(!navigator.onLine
-        ? "Offline — scores are saved on this phone and will upload when you reconnect."
-        : (err.message || "Save failed — check your connection."), "error");
-      if (saveBtn) { saveBtn.textContent = originalText; saveBtn.disabled = false; }
-    });
 }
 
 /*************************
@@ -1630,16 +1336,6 @@ function saveData(force) {
  * Snapshots the finished round (hole-by-hole) into history-data.json so the
  * History page keeps a permanent scorecard even after data.json is reused.
  *************************/
-function formatTournamentDate(iso) {
-  if (!iso) return "";
-  const parts = String(iso).split("-").map(Number);
-  const [y, m, d] = parts;
-  const months = ["January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"];
-  if (!y || !m || !d || m < 1 || m > 12) return String(iso);
-  return `${months[m - 1]} ${d}, ${y}`;
-}
-
 function buildHistoryMatches() {
   return data.matches.map(m => {
     const [p1, p2] = m.playerIds;
@@ -1673,11 +1369,16 @@ function buildHistoryMatches() {
 }
 
 function archiveToHistory() {
+  if (data && ClassicTeams.phase(data) !== "Final") {
+    showToast("Finish all matches before archiving.", "error");
+    return;
+  }
   if (!data) { showToast("No data loaded yet.", "error"); return; }
 
-  const totals = calculateTotals();
+  const totals = ClassicTeams.totals(data);
   const T = ClassicTeams(data);
-  const year = parseInt(String(data.meta?.tournamentDate || "").slice(0, 4), 10) || new Date().getFullYear();
+  const year = Number(data.meta?.tournamentDate?.slice(0, 4));
+  if (!year) return showToast("Set the event date before archiving.", "error");
   const greenName = T.green.name;
   const redName = T.red.name;
 
@@ -1696,16 +1397,22 @@ function archiveToHistory() {
   const restore = () => { if (archiveBtn) { archiveBtn.textContent = orig; archiveBtn.disabled = false; } };
 
   fetch(`./history-data.json?t=${Date.now()}`, { cache: "no-store" })
-    .then(res => (res.ok ? res.json() : { tournaments: [] }))
+    .then(res => {
+      if (!res.ok) throw new Error("Could not read the archive. Try again.");
+      return res.json();
+    })
     .then(hist => {
-      if (!hist || !Array.isArray(hist.tournaments)) hist = { tournaments: [] };
+      if (!Array.isArray(hist?.tournaments)) throw new Error("Invalid archive. Nothing saved.");
       const existing = hist.tournaments.find(t => t.year === year);
 
       const record = {
         year,
-        name: `The Classic ${year}`,
+        name: data.meta.eventName || `The Classic ${year}`,
+        winners: Object.values(data.players)
+          .filter(p => totals.green !== totals.red && p.team === (totals.green > totals.red ? "green" : "red"))
+          .map(p => p.name),
         date: formatTournamentDate(data.meta?.tournamentDate),
-        venue: data.meta?.venue || "Farm D' Allie Golf Club",
+        venue: data.meta?.venue || "",
         status: "complete",
         teams: {
           green: { name: greenName, score: totals.green },
@@ -1752,38 +1459,12 @@ function genToken() {
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-// Full-document admin save of the current `data` to data.json. Returns a promise.
-function saveFullData() {
-  data.meta = data.meta || {};
-  data.meta.lastUpdated = new Date().toISOString();
-  return fetch("/api/save", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      password: ADMIN_PASSWORD_HASH,
-      adminPassword: localStorage.getItem("adminPass") || "",
-      expectedLastUpdated: loadedLastUpdated,
-      data: data
-    })
-  })
-    .then(async res => {
-      const text = await res.text();
-      let resp; try { resp = JSON.parse(text); } catch (e) { resp = { error: `HTTP ${res.status}` }; }
-      if (!resp.success) throw new Error(resp.error || "Save failed");
-      loadedLastUpdated = resp.lastUpdated || data.meta.lastUpdated;
-      data.meta.lastUpdated = loadedLastUpdated;
-      saveCachedData(data);
-      saveLeaderboardCache(data);
-      return resp;
-    });
-}
-
 // Populate the Event Setup fields from the current meta (once, so it doesn't
 // clobber the admin while they're typing).
 function renderEventSetup() {
   if (renderEventSetup._done) return;
   const m = (data && data.meta) || {};
-  const set = (id, v) => { const el = document.getElementById(id); if (el != null && el.value === "") el.value = v; };
+  const set = (id, v) => { document.getElementById(id).value = v; };
   set("es-name", m.eventName || "");
   set("es-date", m.tournamentDate || "");
   set("es-venue", m.venue && m.venue !== "Pending" ? m.venue : "");
@@ -1823,20 +1504,16 @@ function applyTeamSize(size) {
   if (over.length) return `A team already has more than ${picks} drafted players. Undraft some before shrinking to ${size} per team.`;
   const isEmpty = m => !(m.playerIds && (m.playerIds[0] || m.playerIds[1]))
     && !(m.partnerIds && (m.partnerIds[0] || m.partnerIds[1]))
-    && m.points && m.points.front9 == null && m.points.back9 == null;
+    && ClassicTeams.score(m).status === "not_started" && ClassicTeams.POINT_KEYS.every(key => m.points[key] == null);
   while (data.matches.length > wantMatches) {
     if (!isEmpty(data.matches[data.matches.length - 1])) return "The extra matches already have pairings or scores. Clear them first.";
     data.matches.pop();
   }
   while (data.matches.length < wantMatches) {
-    const holes = {};
-    for (let i = 1; i <= 18; i++) holes[i] = null;
     const nextId = data.matches.reduce((mx, m) => Math.max(mx, Number(m.id) || 0), 0) + 1;
-    data.matches.push({
-      id: nextId, playerIds: [null, null], partnerIds: [null, null],
-      points: { front9: null, back9: null, total: null, holes },
-      status: "not_started", closed: false
-    });
+    const match = { id: nextId, playerIds: [null, null], partnerIds: [null, null] };
+    resetScore(match);
+    data.matches.push(match);
   }
   const fmt = Object.assign({}, data.meta && data.meta.format, { playersPerTeam: size });
   delete fmt.teamSize; // older key that meant pair size; unused
@@ -1855,7 +1532,8 @@ function saveEventInfo() {
   }
   data.meta = Object.assign({}, data.meta, info);
   if (statusEl) statusEl.textContent = "Saving…";
-  saveFullData()
+  markUnsaved();
+  upload()
     .then(() => { if (statusEl) statusEl.textContent = "Event info saved ✓"; showToast("Event info saved!"); })
     .catch(err => { if (statusEl) statusEl.textContent = ""; showToast("Save failed: " + err.message, "error"); });
 }
@@ -1872,34 +1550,23 @@ function startNewSeason() {
     "This cannot be undone. Continue?";
   if (!confirm(warn)) return;
 
-  // Apply any edited event info first (including the field size).
+  // Reset before resizing so a full field can start a smaller season.
+  resetRound();
   const sizeEl = document.getElementById("es-size");
   if (sizeEl && Number(sizeEl.value) !== ClassicTeams.teamSize(data)) {
     const sizeErr = applyTeamSize(sizeEl.value);
     if (sizeErr) { showToast(sizeErr, "error"); return; }
   }
   data.meta = Object.assign({}, data.meta, readEventInputs());
-  // Undraft everyone except captains (they keep their team slot).
-  Object.values(data.players).forEach(p => { if (!p.captain) p.team = null; });
-  // Clear matchups + scores.
-  data.matches.forEach(m => {
-    m.playerIds = [null, null];
-    m.partnerIds = [null, null];
-    m.points = { front9: null, back9: null, total: null, holes: {} };
-    for (let i = 1; i <= 18; i++) m.points.holes[i] = null;
-    m.status = "not_started";
-  });
   // Rotate scan-to-score tokens (one per playing group; one 2v2 match each).
   data.meta.foursomeTokens = {};
   data.matches.forEach((m, i) => { data.meta.foursomeTokens[genToken()] = i + 1; });
-  // Clear last season's live score timeline.
-  data.meta.scoreLog = [];
-
   const statusEl = document.getElementById("es-status");
   if (statusEl) statusEl.textContent = "Starting new season…";
-  saveFullData()
+  markUnsaved();
+  upload()
     .then(() => {
-      render();
+      switchTab("draft");
       showToast("New season started ✓");
       const toks = Object.entries(data.meta.foursomeTokens)
         .sort((a, b) => a[1] - b[1])
