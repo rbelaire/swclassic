@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Admin - The Classic</title>
-  <link rel="stylesheet" href="css/styles.css?v=20270912">
+  <link rel="stylesheet" href="css/styles.css?v=20270913">
   <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#17306e">
@@ -67,14 +67,13 @@
 
     <!-- Tab Bar -->
     <div class="admin-tabs">
+      <button class="admin-tab" onclick="switchTab('setup')" id="tab-btn-setup">Setup</button>
       <button class="admin-tab active" onclick="switchTab('draft')" id="tab-btn-draft">Draft</button>
-      <button class="admin-tab" onclick="switchTab('matchups')" id="tab-btn-matchups">Matchups</button>
-      <button class="admin-tab" onclick="switchTab('scores')" id="tab-btn-scores">Score Entry</button>
+      <button class="admin-tab" onclick="switchTab('matchups')" id="tab-btn-matchups">Pairs</button>
+      <button class="admin-tab" onclick="switchTab('scores')" id="tab-btn-scores">Scores</button>
     </div>
 
-    <!-- TAB: Draft -->
-    <div class="tab-content active" id="tab-draft">
-
+    <div class="tab-content" id="tab-setup">
       <!-- Event Setup (admin) -->
       <div id="event-setup" style="background:#fff; border:2px solid #17306e; border-radius:10px; padding:16px 18px; margin-bottom:20px;">
         <div style="font-weight:800; color:#17306e; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Event Setup</div>
@@ -94,6 +93,8 @@
         </div>
       </div>
 
+    </div>
+    <div class="tab-content active" id="tab-draft">
       <div class="draft-status draft-status--waiting" id="admin-draft-status">
         Loading draft data...
       </div>
@@ -167,13 +168,8 @@
   </main>
   </div><!-- end #admin-app -->
 
-  <!-- Sticky save bar for foursome users -->
-  <div id="foursome-save-bar" style="display:none; position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:3px solid #17306e; padding:12px 20px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); align-items:center; justify-content:space-between; z-index:1000; box-shadow:0 -2px 12px rgba(13,21,18,0.1); will-change:bottom;">
-    <span id="foursome-save-status" style="font-size:0.85em; font-weight:600; color:#17306e;"></span>
-    <button id="foursome-save-btn" class="btn-primary" type="button" onclick="saveData()" style="background:#17306e; color:#fff; border:none; padding:10px 28px; border-radius:6px; font-size:1em; font-weight:700; cursor:pointer; min-width:150px;">Save Scores</button>
-  </div>
-
   <script src="teams.js"></script>
+<script src="live.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

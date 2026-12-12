@@ -1,112 +1,12 @@
-/*************************
- * AUTO-REFRESH LEADERBOARD
- * Updates every 30 seconds
- *************************/
-
-// Configuration
-const REFRESH_INTERVAL = 15000; // 15 seconds
-let autoRefreshEnabled = true;
-let lastUpdateTime = Date.now();
-let refreshTimer = null;
-
-/*************************
- * LOAD DATA
- *************************/
-let data;
-const DATA_CACHE_KEY = "classicLeaderboardData_v4";
-
-function getCachedData() {
-  try {
-    const cached = localStorage.getItem(DATA_CACHE_KEY);
-    return cached ? JSON.parse(cached) : null;
-  } catch (error) {
-    console.warn("Unable to read cached data.", error);
-    return null;
-  }
-}
-
-function saveCachedData(updatedData) {
-  try {
-    localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(updatedData));
-  } catch (error) {
-    console.warn("Unable to cache data.", error);
-  }
-}
-
-function isNewerData(nextData, currentData) {
-  if (!currentData?.meta?.lastUpdated) return true;
-  if (!nextData?.meta?.lastUpdated) return false;
-  return Date.parse(nextData.meta.lastUpdated) >= Date.parse(currentData.meta.lastUpdated);
-}
-
-// Prefer /api/data (reads GitHub directly, updates within seconds of a save);
-// fall back to the statically served ./data.json if that endpoint is
-// unavailable, so the leaderboard always loads.
-function fetchLiveData() {
-  return fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" })
-    .then(res => {
-      if (!res.ok) return Promise.reject(new Error("api/data " + res.status));
-      return res.json();
-    })
-    .catch(() =>
-      fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" }).then(res => res.json())
-    );
-}
-
-function loadData() {
-  const cached = getCachedData();
-  if (cached) {
-    data = cached;
-    render();
-  }
-
-  fetchLiveData()
-    .then(json => {
-      if (!data || isNewerData(json, data)) {
-        data = json;
-        saveCachedData(json);
-        render();
-      }
-      lastUpdateTime = Date.now();
-           updateRefreshIndicator();
-    })
-    .catch(error => {
-      console.error('Error loading data:', error);
-      showError('Failed to load latest scores. Retrying...');
-      // Retry after 5 seconds on error
-      setTimeout(loadData, 5000);
-    });
-}
-window.addEventListener("storage", event => {
-  if (event.key !== DATA_CACHE_KEY || !event.newValue) return;
-  try {
-    const nextData = JSON.parse(event.newValue);
-    if (!data || isNewerData(nextData, data)) {
-      data = nextData;
-      render();
-      updateRefreshIndicator();
-    }
-  } catch (error) {
-    console.warn("Unable to read updated leaderboard data.", error);
-  }
-});
-
-/*************************
- * RENDER
- *************************/
-function render() {
+function render(data) {
   const sub = document.getElementById("event-subtitle");
   if (sub && data.meta && data.meta.eventName) sub.textContent = data.meta.eventName;
+  const phase = ClassicTeams.phase(data);
+  document.getElementById("score-phase").textContent = phase === "Draft" ? "Waiting for pairings" : phase;
   renderTotals(data);
   renderTimeline(data);
-  renderMatches(data);
+  renderMatches(data, phase);
   renderLastUpdated(data);
-  // Add fade-in animation
-  const container = document.getElementById("matches-grid");
-  container.style.opacity = "0";
-  setTimeout(() => {
-    container.style.opacity = "1";
-  }, 100);
 }
 
 /* ======================
@@ -114,7 +14,7 @@ function render() {
    ====================== */
 
 function renderTotals(data) {
-  const totals = calculateTotals(data);
+  const totals = ClassicTeams.totals(data);
   const T = ClassicTeams(data);
 
   const gName = document.getElementById("team-green-name");
@@ -141,41 +41,15 @@ function renderTotals(data) {
   if (totals.red > totals.green) redEl.classList.add("winning");
 }
 
-function calculateTotals(data) {
-  const T = ClassicTeams(data);
-  const totals = { green: 0, red: 0 };
-
-  data.matches.forEach(match => {
-    const [p1, p2] = match.playerIds;
-    if (!p1 || !p2) return;
-
-    const s1 = T.sideOf(data.players[p1]);
-    const s2 = T.sideOf(data.players[p2]);
-    if (!s1 || !s2) return;
-
-    ClassicTeams.POINT_KEYS.forEach(key => {
-      const v = match.points[key];
-      if (v === null || v === undefined) return;
-      totals[s1] += v;
-      totals[s2] += 1 - v;
-    });
-  });
-
-  return totals;
-}
-
-/* ======================
-   MATCHES → FOURSOMES
-   ====================== */
-
-function renderMatches(data) {
+function renderMatches(data, phase) {
   const grid = document.getElementById("matches-grid");
   grid.innerHTML = "";
 
-  // One 2v2 match per foursome.
-  const foursomes = chunk(data.matches, 1);
-
-  foursomes.forEach((group, index) => {
+  if (phase === "Draft") {
+    grid.innerHTML = '<a class="nav-link" href="draft.html">View draft board →</a>';
+    return;
+  }
+  data.matches.forEach((match, index) => {
     const wrapper = document.createElement("section");
     wrapper.className = "foursome";
     wrapper.setAttribute("aria-label", `Foursome ${index + 1}`);
@@ -191,47 +65,9 @@ function renderMatches(data) {
 
     wrapper.appendChild(header);
 
-    group.forEach(match => {
-      wrapper.appendChild(buildMatch(match, data));
-    });
-
+    wrapper.appendChild(buildMatch(match, data));
     grid.appendChild(wrapper);
   });
-}
-
-// Round headshot for a player. The name is kept as alt/title text for
-// accessibility and hover. If the photo is missing, falls back to the name.
-function playerAvatar(name) {
-  const safe = escapeHTML(name || "TBD");
-  const slug = String(name || "").toLowerCase().replace(/[^a-z]/g, "");
-  // Undrafted/placeholder slots have no photo — show the label, skip the image.
-  if (!slug || slug === "tbd") return `<span class="player-name">${safe}</span>`;
-  return `<img class="lb-avatar" src="images/players/${slug}.jpg" alt="${safe}" title="${safe}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'player-name',textContent:this.alt}))">`;
-}
-
-// Running match-play margin from the per-hole winners (1 = p1, 0 = p2, 0.5 tie).
-function matchPlayStatus(match) {
-  const holes = (match.points && match.points.holes) || {};
-  let p1 = 0, p2 = 0, played = 0;
-  for (let h = 1; h <= 18; h++) {
-    const v = holes[h];
-    if (v === 1) { p1++; played++; }
-    else if (v === 0) { p2++; played++; }
-    else if (v === 0.5) { played++; }
-  }
-  return { p1, p2, played, diff: p1 - p2, remaining: 18 - played };
-}
-
-// Tally one nine (holes a..b) from the per-hole winners.
-//   diff = p1 wins − p2 wins · pl = holes played · done = nine is decided.
-function nineStat(holesObj, a, b) {
-  let w1 = 0, w2 = 0, pl = 0;
-  for (let h = a; h <= b; h++) {
-    const v = holesObj[h];
-    if (v === 1) { w1++; pl++; } else if (v === 0) { w2++; pl++; } else if (v === 0.5) { pl++; }
-  }
-  const total = b - a + 1, rem = total - pl, diff = w1 - w2;
-  return { w1, w2, pl, rem, diff, total, done: pl > 0 && (Math.abs(diff) > rem || pl === total) };
 }
 
 // One nine as a compact chevron line for the live board, with a black F9/B9 tab
@@ -239,20 +75,20 @@ function nineStat(holesObj, a, b) {
 // "Thru n" count; once decided it shows the closeout ("4&3") or "N UP"; an even
 // nine reads "AS", and an untouched nine "–".
 function nineLine(label, holesObj, start, end, p1name, p2name) {
-  const st = nineStat(holesObj, start, end);
+  const st = ClassicTeams.standing(holesObj, start, end);
   let state = "pending", centerHTML = `<div class="np-word">–</div>`;
-  if (st.pl > 0) {
-    const clinchedEarly = Math.abs(st.diff) > st.rem && st.pl < st.total;
-    if (st.done && st.diff === 0) {
+  if (st.played > 0) {
+    const clinchedEarly = st.clinched && st.remaining > 0;
+    if (st.decided && st.lead === 0) {
       state = "tied"; centerHTML = `<div class="np-word">AS</div>`;
-    } else if (st.diff === 0) {
+    } else if (st.lead === 0) {
       state = "pending";
-      centerHTML = `<div class="np-result"><span class="np-word">AS</span></div><div class="np-thru">Thru ${st.pl}</div>`;
+      centerHTML = `<div class="np-result"><span class="np-word">AS</span></div><div class="np-thru">Thru ${st.played}</div>`;
     } else {
-      state = st.diff > 0 ? "win-left" : "win-right";
-      const big = Math.abs(st.diff);
-      const suffix = (st.done && clinchedEarly) ? "&" + st.rem : "UP";
-      const thru = st.done ? "" : `<div class="np-thru">Thru ${st.pl}</div>`;
+      state = st.lead > 0 ? "win-left" : "win-right";
+      const big = Math.abs(st.lead);
+      const suffix = (st.decided && clinchedEarly) ? "&" + st.remaining : "UP";
+      const thru = st.decided ? "" : `<div class="np-thru">Thru ${st.played}</div>`;
       centerHTML = `<div class="np-result"><span class="np-num">${big}</span><span class="np-suffix">${suffix}</span></div>${thru}`;
     }
   }
@@ -282,17 +118,28 @@ function buildMatch(match, data) {
   const cL = T.color(p1team || "green");   // left = Team Red
   const cR = T.color(p2team || "red");     // right = Team Blue
   const holesObj = (match.points && match.points.holes) || {};
-  const front = nineStat(holesObj, 1, 9);
-  const back = nineStat(holesObj, 10, 18);
+  const front = ClassicTeams.standing(holesObj, 1, 9);
+  const back = ClassicTeams.standing(holesObj, 10, 18);
 
   const pair = document.createElement("article");
   pair.className = "match-pair";
   pair.style.setProperty("--cL", cL);
   pair.style.setProperty("--cR", cR);
-  pair.onclick = () => showMatchupModal(match, data);
+  if (p1 && p2) {
+    pair.onclick = () => showMatchupModal(match, data);
+    pair.tabIndex = 0;
+    pair.setAttribute("role", "button");
+    pair.setAttribute("aria-label", `Scorecard for ${p1name} vs ${p2name}`);
+    pair.onkeydown = event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        pair.click();
+      }
+    };
+  }
 
   let html = nineLine('F9<span class="np-fmt">SCR</span>', holesObj, 1, 9, p1name, p2name);
-  if (front.done || back.pl > 0) {
+  if (front.decided || back.played > 0) {
     html += nineLine('B9<span class="np-fmt">ALT</span>', holesObj, 10, 18, p1name, p2name);
     html += nineLine('TOT<span class="np-fmt">18</span>', holesObj, 1, 18, p1name, p2name);
   }
@@ -313,7 +160,7 @@ function renderTimeline(data) {
   const momentum = computeMomentum(data);
   const anyHoles = momentum.some(m => m.played);
 
-  if (!anyHoles && log.length === 0) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+  if (!anyHoles) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
   wrap.style.display = "";
 
   let html = `<div class="section-header"><h2>How It's Unfolding</h2></div>`;
@@ -431,125 +278,4 @@ function renderLastUpdated(data) {
     `Last updated: ${d.toLocaleString()}`;
 }
 
-function getFoursomeStatus(group) {
-  const hasPlayers = group.every(match => [0, 1].every(side => ClassicTeams.pairIds(match, side).length === 2));
-  if (!hasPlayers) {
-    return { label: "Not Started", className: "foursome-status--not-started" };
-  }
-
-  const front9Complete = group.every(match => match.points.front9 !== null);
-  const back9Complete = group.every(match => match.points.back9 !== null);
-
-  if (front9Complete && back9Complete) {
-    return { label: "Complete", className: "foursome-status--complete" };
-  }
-  if (front9Complete) {
-    return { label: "In Progress", className: "foursome-status--in-progress" };
-  }
-  return { label: "Not Started", className: "foursome-status--not-started" };
-}
-
-/* ======================
-   AUTO-REFRESH CONTROLS
-   ====================== */
-
-function updateRefreshIndicator() {
-  const indicator = document.getElementById("refresh-indicator");
-  if (!indicator) return;
-  
-  const secondsAgo = Math.floor((Date.now() - lastUpdateTime) / 1000);
-  const statusText = autoRefreshEnabled ? "Auto-refresh ON" : "Auto-refresh OFF";
-  
-  if (secondsAgo < 60) {
-    indicator.textContent = `${statusText} • Updated ${secondsAgo}s ago`;
-  } else {
-    const minutesAgo = Math.floor(secondsAgo / 60);
-    indicator.textContent = `${statusText} • Updated ${minutesAgo}m ago`;
-  }
-}
-
-function startAutoRefresh() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-  }
-  
-  refreshTimer = setInterval(() => {
-    if (autoRefreshEnabled) {
-      console.log('Auto-refreshing leaderboard...');
-      loadData();
-    }
-  }, REFRESH_INTERVAL);
-  
-  // Update the "X seconds ago" indicator every second
-  setInterval(updateRefreshIndicator, 1000);
-}
-
-function toggleAutoRefresh() {
-  autoRefreshEnabled = !autoRefreshEnabled;
-  const btn = document.getElementById("toggle-refresh-btn");
-  if (btn) {
-    btn.textContent = autoRefreshEnabled ? "⏸ Pause Updates" : "▶ Resume Updates";
-    btn.style.background = autoRefreshEnabled ? "var(--color-primary)" : "#666";
-  }
-  updateRefreshIndicator();
-}
-
-function manualRefresh() {
-  const btn = document.getElementById("manual-refresh-btn");
-  if (btn) {
-    btn.textContent = "⟳ Refreshing...";
-    btn.disabled = true;
-  }
-  
-  loadData();
-  
-  setTimeout(() => {
-    if (btn) {
-      btn.textContent = "⟳ Refresh Now";
-      btn.disabled = false;
-    }
-  }, 1000);
-}
-
-function showError(message) {
-  const indicator = document.getElementById("refresh-indicator");
-  if (indicator) {
-    indicator.textContent = `⚠️ ${message}`;
-    indicator.style.color = "#c62828";
-    
-    setTimeout(() => {
-      indicator.style.color = "";
-      updateRefreshIndicator();
-    }, 3000);
-  }
-}
-
-/* ======================
-   HELPERS
-   ====================== */
-
-function chunk(arr, size) {
-  const out = [];
-  for (let i = 0; i < arr.length; i += size) {
-    out.push(arr.slice(i, i + size));
-  }
-  return out;
-}
-
-/* ======================
-   INITIALIZATION
-   ====================== */
-
-// Load data immediately on page load
-loadData();
-
-// Start auto-refresh
-startAutoRefresh();
-
-// Add smooth transitions
-document.addEventListener('DOMContentLoaded', () => {
-  const grid = document.getElementById("matches-grid");
-  if (grid) {
-    grid.style.transition = "opacity 0.3s ease";
-  }
-});
+watchTournament(render);

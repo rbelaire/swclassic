@@ -24,26 +24,7 @@ function sha256hex(s) {
   return crypto.createHash("sha256").update(String(s), "utf8").digest("hex");
 }
 
-// Team totals from a full document (green vs red), used to log score
-// snapshots for the live timeline.
-function computeTeamTotals(doc) {
-  const totals = { green: 0, red: 0 };
-  const players = (doc && doc.players) || {};
-  ((doc && doc.matches) || []).forEach((m) => {
-    const ids = m.playerIds || [];
-    const p1 = ids[0], p2 = ids[1];
-    if (!p1 || !p2 || !players[p1] || !players[p2]) return;
-    const s1 = players[p1].team, s2 = players[p2].team;
-    if ((s1 !== "green" && s1 !== "red") || (s2 !== "green" && s2 !== "red")) return;
-    ["front9", "back9", "total"].forEach((k) => {
-      const v = m.points ? m.points[k] : null;
-      if (v === null || v === undefined) return;
-      totals[s1] += v;
-      totals[s2] += 1 - v;
-    });
-  });
-  return totals;
-}
+const ClassicTeams = require("../teams.js");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -138,13 +119,14 @@ module.exports = async function handler(req, res) {
 
     // 2. Build the document to write
     let toWrite;
-    if (isFoursome && Array.isArray(currentData.matches) && Array.isArray(data.matches)) {
+    if (isFoursome) {
+      if (!currentData.matches?.[foursome] || !data.matches?.[foursome]) {
+        return res.status(409).json({ error: "Conflict: this group is no longer playing." });
+      }
       // Merge only this foursome's match (one 2v2 match per group) onto the
       // latest server truth.
       toWrite = currentData;
-      if (data.matches[foursome]) toWrite.matches[foursome] = data.matches[foursome];
-      toWrite.meta = toWrite.meta || {};
-      toWrite.meta.lastUpdated = new Date().toISOString();
+      toWrite.matches[foursome] = data.matches[foursome];
     } else {
       // Full-document (admin) write. Enforce the optimistic lock if provided.
       const currentTs = currentData?.meta?.lastUpdated;
@@ -154,19 +136,17 @@ module.exports = async function handler(req, res) {
         });
       }
       toWrite = data;
-      // Only the live scoring file carries a meta.lastUpdated stamp.
-      if (targetFile === "data.json") {
-        toWrite.meta = toWrite.meta || {};
-        if (!toWrite.meta.lastUpdated) toWrite.meta.lastUpdated = new Date().toISOString();
-      }
     }
 
     // 2b. Record a score snapshot for the live timeline. Server-authored so
     // concurrent foursome saves all append against the merged truth. A point
     // is added only when the team totals actually change.
     if (targetFile === "data.json") {
+      toWrite.meta ||= {};
+      const previous = Date.parse(currentData.meta?.lastUpdated) || 0;
+      toWrite.meta.lastUpdated = new Date(Math.max(Date.now(), previous + 1)).toISOString();
       try {
-        const totals = computeTeamTotals(toWrite);
+        const totals = ClassicTeams.totals(toWrite);
         toWrite.meta = toWrite.meta || {};
         const log = Array.isArray(toWrite.meta.scoreLog) ? toWrite.meta.scoreLog : [];
         const last = log[log.length - 1];
@@ -194,7 +174,7 @@ module.exports = async function handler(req, res) {
     });
 
     if (putRes.ok) {
-      return res.status(200).json({ success: true, lastUpdated: toWrite.meta?.lastUpdated || null });
+      return res.status(200).json({ success: true, scoreLog: toWrite.meta?.scoreLog, lastUpdated: toWrite.meta?.lastUpdated || null });
     }
 
     // 409/422 => the SHA moved under us (another writer committed). Re-read and retry.
