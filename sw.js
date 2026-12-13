@@ -4,10 +4,10 @@
      the pages keep their own localStorage copy for offline display and queue
      unsaved score edits until the connection returns.
    Bump CACHE_VERSION to force a fresh precache after a shell change. */
-const CACHE_VERSION = "classic-v46";
+const CACHE_VERSION = "classic-v47";
 const SHELL = [
   "/index.html", "/rules.html", "/draft.html", "/leaderboard.html", "/history.html", "/admin.html", "/classic-2026.html",
-  "/css/styles.css?v=20270913",
+  "/css/styles.css?v=20270914", "/css/classic.css", "/images/links.webp", "/images/crest.svg",
   "/leaderboard.js", "/draft.js", "/history.js", "/admin.js", "/matchup-modal.js",
   "/teams.js", "/live.js", "/classic-2026.js",
   "/manifest.json", "/favicon.ico",

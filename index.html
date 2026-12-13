@@ -5,13 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>The Classic</title>
-    <link rel="stylesheet" href="css/styles.css?v=20270913">
+    <link rel="stylesheet" href="css/styles.css?v=20270914">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&display=swap">
     <link rel="icon" href="/favicon.ico">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#17306e">
+    <meta name="theme-color" content="#123e34">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="The Classic">
@@ -140,22 +140,29 @@
         .dt-pops { display: none; }
       }
     </style>
+  <link rel="stylesheet" href="css/classic.css">
 </head>
 <body class="homepage">
     <nav class="navbar">
-        <input type="checkbox" id="nav-toggle" class="nav-toggle">
-        <label for="nav-toggle" class="nav-toggle-label">Menu</label>
         <div class="nav-container">
+            <a class="brand" href="index.html" aria-label="The Classic home"><img src="images/crest.svg" width="40" height="44" alt=""><span>The Classic</span></a>
             <a href="index.html" class="nav-link active">Home</a>
             <a href="rules.html" class="nav-link">Rules</a>
-            <a href="leaderboard.html" class="nav-link nav-live">LIVE</a>
+            <a href="leaderboard.html" class="nav-link nav-live"><span class="live-dot"></span>Live</a>
             <a href="history.html" class="nav-link">History</a>
             <a href="admin.html" class="nav-link">Admin</a>
         </div>
     </nav>
 
 <div class="hero">
-    <h1 id="event-title">THE CLASSIC</h1>
+    <div class="hero-copy">
+        <div class="kicker"><span id="edition"></span>Team Match Play</div>
+        <h1 id="event-title">The Classic</h1>
+        <div class="where"><span id="event-date"></span><span id="event-course"></span></div>
+        <a class="hero-link" href="leaderboard.html">View leaderboard <span aria-hidden="true">→</span></a>
+    </div>
+</div>
+<div class="ribbon">
     <div class="quick-stats">
         <div class="stat-box">
             <span class="number" id="stat-format">—</span>
@@ -169,40 +176,8 @@
             <span class="number" id="stat-matches">—</span>
             <span class="label">Matches</span>
         </div>
-    </div>
-</div>
-
-<div id="refresh-indicator" role="status" style="text-align:center"></div>
-<div class="container" id="round" style="display:none;text-align:center">
-    <div class="section-header"><h2 id="round-phase"></h2></div>
-    <p id="round-score" style="font-size:1.5rem;font-weight:800;margin:0 0 12px"></p>
-    <a href="leaderboard.html" style="font-weight:700;color:var(--masters-green)">View leaderboard →</a>
-</div>
-<div class="container" id="draft-tile" style="display:none;">
-    <div class="section-header">
-        <h2 id="draft-tile-title">Draft Board</h2>
-    </div>
-    <div class="draft-tile__status" id="draft-tile-status"></div>
-    <div class="draft-tile__teams">
-        <div class="dt-team dt-team--green">
-            <div class="dt-team__head"><span id="dt-green-label">Team Red</span><span class="dt-team__count" id="dt-green-count"></span></div>
-            <div id="dt-green-rows"></div>
-        </div>
-        <div class="dt-team dt-team--red">
-            <div class="dt-team__head"><span id="dt-red-label">Team Blue</span><span class="dt-team__count" id="dt-red-count"></span></div>
-            <div id="dt-red-rows"></div>
-        </div>
-    </div>
-    <div class="dt-pool" id="dt-pool" style="display:none;">
-        <div class="dt-pool__title">Still Available &middot; by Rank</div>
-        <div class="dt-pool__list" id="dt-pool-list"></div>
-    </div>
-</div>
-
-<section class="event-header" aria-labelledby="event-header-title">
-    <div class="event-header__inner">
-        <div class="event-header__countdown" aria-labelledby="event-header-title">
-            <p class="event-header__label" id="event-header-title">Countdown</p>
+        <div class="clock">
+            <span class="label" id="event-header-title">Countdown</span>
             <div class="countdown" id="countdown" role="timer" aria-live="off" aria-label="Countdown to event">
                 <div class="countdown__unit">
                     <span class="countdown__number" data-unit="days">--</span>
@@ -225,17 +200,37 @@
                 </div>
             </div>
         </div>
-        <div class="event-header__divider" aria-hidden="true"></div>
-        <div class="event-header__course" aria-labelledby="event-header-course">
-            <p class="event-header__label" id="event-header-course">Course</p>
-            <h2 class="event-header__course-name" id="event-course">Pending</h2>
-            <p class="event-header__label" style="margin-top:12px;">Date</p>
-            <div id="event-date" style="color:var(--masters-green); font-weight:800; font-size:clamp(1rem, 2.4vw, 1.35rem); letter-spacing:0.04em;">Pending</div>
-            <div id="event-tees" style="color:var(--masters-green); font-weight:700; font-size:0.95rem; margin-top:6px;"></div>
+    </div>
+</div>
+
+<div id="refresh-indicator" role="status" style="text-align:center"></div>
+<div class="container" id="round" style="display:none;text-align:center">
+    <div class="section-header"><h2 id="round-phase"></h2></div>
+    <p id="round-score" style="font-size:1.5rem;font-weight:800;margin:0 0 12px"></p>
+    <a href="leaderboard.html" style="font-weight:700;color:var(--masters-green)">See match details →</a>
+</div>
+<div class="container" id="draft-tile" style="display:none;">
+    <div class="section-header">
+        <h2 id="draft-tile-title">Draft Board</h2>
+    </div>
+    <div class="draft-tile__status" id="draft-tile-status"></div>
+    <div class="draft-tile__teams">
+        <div class="dt-team dt-team--green">
+            <div class="dt-team__head"><span id="dt-green-label">Team Red</span><span class="dt-team__count" id="dt-green-count"></span></div>
+            <div id="dt-green-rows"></div>
+        </div>
+        <div class="dt-team dt-team--red">
+            <div class="dt-team__head"><span id="dt-red-label">Team Blue</span><span class="dt-team__count" id="dt-red-count"></span></div>
+            <div id="dt-red-rows"></div>
         </div>
     </div>
-</section>
+    <div class="dt-pool" id="dt-pool" style="display:none;">
+        <div class="dt-pool__title">Still Available &middot; by Rank</div>
+        <div class="dt-pool__list" id="dt-pool-list"></div>
+    </div>
+</div>
 
+<div class="event-panels">
 <div class="container" id="course-container" style="display:none;">
     <div class="section-header">
         <h2>The Course</h2>
@@ -247,7 +242,7 @@
             <div class="cc-stat"><span class="cc-fig" id="cc-yds">&mdash;</span><span class="cc-lab">Yds &middot; Silver</span></div>
             <div class="cc-stat"><span class="cc-fig">Silver</span><span class="cc-lab">Tees</span></div>
         </div>
-        <div class="course-holes" id="cc-holes"></div>
+        <div class="course-holes" id="cc-holes"></div><div id="event-tees"></div>
     </div>
 </div>
 
@@ -273,6 +268,7 @@
 
 </div>
 
+</div>
 <div class="container">
     <div class="section-header">
         <h2>Defending Champions</h2>
@@ -320,7 +316,9 @@
             if (!meta) return;
             const name = meta.eventName || "The Classic";
             const titleEl = document.getElementById('event-title');
-            if (titleEl) titleEl.textContent = name.toUpperCase();
+            titleEl.textContent = name.replace(/\b20\d{2}\b/, "").trim() || name;
+            const year = meta.tournamentDate?.slice(0,4) || name.match(/20\d{2}/)?.[0];
+            document.getElementById("edition").textContent = year ? year + "  /  " : "";
             document.title = name + " - Tournament Format";
             const courseEl = document.getElementById('event-course');
             courseEl.textContent = meta.venue || "Pending";
@@ -383,9 +381,7 @@
             const phase = ClassicTeams.phase(d);
             document.getElementById("round").style.display = phase === "Draft" ? "none" : "";
             const scoring = phase === "Final" || phase === "Projected points";
-            document.querySelector(".event-header__countdown").style.display = scoring ? "none" : "";
-            document.querySelector(".event-header__divider").style.display = scoring ? "none" : "";
-            document.querySelector(".event-header__inner").style.display = scoring ? "block" : "";
+            document.querySelector(".clock").hidden = scoring;
             if (phase !== "Draft") {
                 tile.style.display = "none";
                 const totals = ClassicTeams.totals(d);
@@ -401,6 +397,7 @@
 
             const row = (p) => `<div class="dt-row">` +
                 `<span class="dt-rank">#${dtEsc(p.rank)}</span>` +
+                `<img class="portrait" loading="lazy" src="images/players/${slugify(p.name)}.jpg" alt="" onerror="this.hidden=true">` +
                 `<span class="dt-name">${dtEsc(p.name)}</span>` +
                 (p.captain ? `<span class="dt-cap">CAPT</span>` : `<span class="dt-pops">${dtEsc(p.pops)} pops</span>`) +
                 `</div>`;

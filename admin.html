@@ -4,21 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Admin - The Classic</title>
-  <link rel="stylesheet" href="css/styles.css?v=20270913">
+  <link rel="stylesheet" href="css/styles.css?v=20270914">
   <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#17306e">
+  <meta name="theme-color" content="#123e34">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="The Classic">
   <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+  <link rel="stylesheet" href="css/classic.css">
 </head>
 <body>
 
   <!-- Login Overlay -->
   <div class="admin-login-overlay" id="login-overlay">
     <div class="admin-login-card">
-      <div class="admin-login-header">ADMIN</div>
+      <div class="admin-login-header">Admin</div>
       <div class="admin-login-subtitle">The Classic</div>
       <form id="login-form" onsubmit="handleLogin(event)">
         <div class="admin-login-field">
@@ -38,12 +39,11 @@
 
   <div id="admin-app" style="display:none;">
   <nav class="navbar">
-    <input type="checkbox" id="nav-toggle" class="nav-toggle">
-    <label for="nav-toggle" class="nav-toggle-label">Menu</label>
     <div class="nav-container">
+            <a class="brand" href="index.html" aria-label="The Classic home"><img src="images/crest.svg" width="40" height="44" alt=""><span>The Classic</span></a>
       <a href="index.html" class="nav-link">Home</a>
       <a href="rules.html" class="nav-link">Rules</a>
-      <a href="leaderboard.html" class="nav-link nav-live">LIVE</a>
+      <a href="leaderboard.html" class="nav-link nav-live"><span class="live-dot"></span>Live</a>
       <a href="history.html" class="nav-link">History</a>
       <a href="admin.html" class="nav-link active">Admin</a>
     </div>
@@ -75,8 +75,8 @@
 
     <div class="tab-content" id="tab-setup">
       <!-- Event Setup (admin) -->
-      <div id="event-setup" style="background:#fff; border:2px solid #17306e; border-radius:10px; padding:16px 18px; margin-bottom:20px;">
-        <div style="font-weight:800; color:#17306e; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Event Setup</div>
+      <div id="event-setup" style="background:#fff; border:2px solid #123e34; border-radius:10px; padding:16px 18px; margin-bottom:20px;">
+        <div style="font-weight:800; color:#123e34; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Event Setup</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
           <label style="font-size:0.8em; color:#14264f; font-weight:700;">Event name<br><input id="es-name" type="text" placeholder="The Classic 2027" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:1em;"></label>
           <label style="font-size:0.8em; color:#14264f; font-weight:700;">Date<br><input id="es-date" type="date" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:1em;"></label>
@@ -89,7 +89,7 @@
         <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center;">
           <button class="btn-primary" type="button" onclick="saveEventInfo()">Save Event Info</button>
           <button class="btn-danger" type="button" onclick="startNewSeason()">Start New Season</button>
-          <span id="es-status" style="font-size:0.85em; color:#17306e; font-weight:600;"></span>
+          <span id="es-status" style="font-size:0.85em; color:#123e34; font-weight:600;"></span>
         </div>
       </div>
 
