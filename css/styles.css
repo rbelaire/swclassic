@@ -12,16 +12,16 @@
 :root {
   --color-bg: #ffffff;
   --color-card: #ffffff;
-  --color-surface: #f5f7fb;   /* subtle cool panel */
-  --color-line: #e3e7ef;      /* hairline */
+  --color-surface: #f1f3ed;   /* subtle cool panel */
+  --color-line: #deded4;      /* hairline */
 
-  /* Brand = NAVY (Ryder Cup red/white/blue). These vars keep their old
-     "green" names for compatibility, but now hold navy. */
-  --color-primary: #17306e;
-  --masters-green: #17306e;
-  --masters-dark-green: #0f1f4d;
-  --masters-light-green: #274a9e;
-  --green-tint: #eaeff9;       /* light navy tint (brand) */
+  /* Brand = pine (Ryder Cup red/white/blue). These vars keep their old
+     "green" names for compatibility, but now hold pine. */
+  --color-primary: #123e34;
+  --masters-green: #123e34;
+  --masters-dark-green: #092e27;
+  --masters-light-green: #296452;
+  --green-tint: #ebf0e8;       /* light green tint (brand) */
 
   /* TEAM COLORS — Ryder Cup. NOTE the names are legacy: the "green"
      slot flies RED (Team Red · Gavin); the "red" slot flies BLUE
@@ -33,18 +33,18 @@
   --team-red-tint: #e9f0fc;    /* blue tint */
   --red-tint: #e9f0fc;         /* legacy alias -> team-two (blue) tint */
 
-  --color-accent: #17306e;
-  --masters-gold: #17306e;     /* legacy alias -> navy */
+  --color-accent: #123e34;
+  --masters-gold: #123e34;     /* legacy alias -> navy */
   --masters-red: #cc1f2d;      /* danger / alerts */
-  --masters-black: #0d1220;
+  --masters-black: #112f29;
 
   /* Text Colors */
-  --color-text: #0d1220;
-  --color-muted: #5b6377;
+  --color-text: #112f29;
+  --color-muted: #52655e;
 
   /* Utility Colors */
   --color-warning: #cc1f2d;
-  --color-success: #17306e;
+  --color-success: #123e34;
   --color-highlight: #eef2fb;
 
   /* Spacing */
@@ -90,121 +90,6 @@ body {
 /* =====================================================
    NAVIGATION - MASTERS STYLE
    ===================================================== */
-/* One clean strip of five equal navy buttons (LIVE is red). */
-.navbar {
-  background: var(--color-card);
-  padding: 8px clamp(8px, 2vw, 14px);
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  border-bottom: 2px solid var(--masters-green);
-  box-shadow: 0 2px 8px rgba(13, 21, 18, 0.08);
-}
-
-/* No hamburger — the strip is always shown. */
-.nav-toggle,
-.nav-toggle-label { display: none !important; }
-
-.nav-container {
-  max-width: 760px;
-  margin: 0 auto;
-  display: flex;
-  gap: 6px;
-  align-items: stretch;
-  flex-wrap: nowrap;
-}
-
-.nav-link {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  text-decoration: none;
-  white-space: nowrap;
-  background: var(--masters-green);
-  color: #fff;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-size: clamp(0.6rem, 2.4vw, 0.82rem);
-  padding: 11px 4px;
-  border-radius: 8px;
-  border: none;
-  transition: transform 0.12s ease, background 0.12s ease;
-}
-
-.nav-link:hover {
-  background: var(--masters-dark-green);
-  transform: translateY(-1px);
-}
-
-.nav-link.active {
-  background: var(--masters-dark-green);
-  box-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.55);
-}
-
-/* LIVE — red button */
-.nav-link.nav-live { background: var(--masters-red); }
-.nav-link.nav-live:hover { background: #a81824; }
-.nav-link.nav-live.active { background: #a81824; box-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.6); }
-
-@keyframes subtlePulse {
-  0%, 100% {
-    box-shadow: 0 0 5px rgba(194, 46, 46, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 15px rgba(194, 46, 46, 0.55);
-  }
-}
-
-/* =====================================================
-   HERO SECTION - MASTERS GREEN (ALL PAGES)
-   ===================================================== */
-.hero {
-  text-align: center;
-  padding: clamp(50px, 10vw, 80px) var(--pad-page) clamp(40px, 8vw, 60px);
-  background: linear-gradient(135deg, var(--masters-dark-green) 0%, var(--masters-green) 100%);
-  color: var(--color-card);
-  border-bottom: 4px solid var(--team-red);
-  margin-bottom: var(--gap-section);
-  box-shadow: 0 4px 20px rgba(13, 21, 18, 0.18);
-}
-
-.hero h1 {
-  font-size: clamp(2.2em, 7vw, 4.5em);
-  margin-bottom: clamp(12px, 2vw, 15px);
-  animation: fadeInDown 1s ease-out;
-  letter-spacing: clamp(3px, 2vw, 12px);
-  font-weight: 700;
-  color: var(--color-card);
-}
-
-.hero .subtitle {
-  font-size: clamp(1em, 3vw, 1.8em);
-  opacity: 0.95;
-  animation: fadeInUp 1s ease-out 0.3s both;
-  margin-top: 10px;
-  letter-spacing: clamp(2px, 1.5vw, 4px);
-  text-transform: uppercase;
-  color: var(--color-card);
-}
-
-.hero p {
-  font-size: clamp(1.2em, 3vw, 1.5em);
-  opacity: 0.9;
-  animation: fadeInUp 1s ease-out 0.3s both;
-  color: var(--color-card);
-}
-
-.hero .date {
-  font-size: clamp(1em, 2.5vw, 1.2em);
-  margin-top: 20px;
-  opacity: 0.85;
-  color: var(--color-card);
-}
-
 /* =====================
    TODAY'S RULES STRIP
    ===================== */
@@ -337,63 +222,6 @@ body {
   font-size: 1.05em;
 }
 
-/* =====================
-   QUICK STATS (INDEX)
-   ===================== */
-.quick-stats {
-  display: flex;
-  justify-content: center;
-  gap: clamp(12px, 2.5vw, 20px);
-  margin-top: clamp(20px, 3vw, 25px);
-  flex-wrap: nowrap;
-}
-
-.stat-box {
-  background: var(--color-bg);
-  padding: clamp(10px, 2vw, 14px) clamp(16px, 3vw, 22px);
-  border-radius: var(--radius-md);
-  border: 2px solid var(--masters-green);
-  transition: all 0.3s ease;
-  min-width: clamp(90px, 15vw, 130px);
-  text-align: center;
-}
-
-.stat-box:hover {
-  border-color: var(--masters-gold);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
-}
-
-.stat-box .number {
-  font-size: clamp(1.6em, 4vw, 2em);
-  font-weight: bold;
-  display: block;
-  color: var(--masters-green);
-  line-height: 1;
-}
-
-.stat-box .label {
-  font-size: clamp(0.65em, 1.6vw, 0.75em);
-  opacity: 0.7;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  color: var(--masters-green);
-  margin-top: 4px;
-  display: block;
-}
-
-/* Mobile - allow wrapping only on very small screens */
-@media (max-width: 400px) {
-  .quick-stats {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  
-  .stat-box {
-    flex: 1 1 calc(50% - 5px);
-    min-width: 0;
-  }
-}
 
 /* =====================
    CARD GRID (INDEX)
@@ -2596,15 +2424,6 @@ select:focus {
    ===================================================== */
 
 @media (max-width: 768px) {
-  /* Keep the equal-button strip on phones — no wrapping. */
-  .navbar { padding: 8px 8px; }
-  .nav-container { gap: 5px; flex-wrap: nowrap; }
-  .nav-link {
-    padding: 10px 3px;
-    border-radius: 8px;
-    letter-spacing: 0.02em;
-  }
-
   .container {
     padding: clamp(24px, 6vw, 32px) var(--pad-page);
   }
@@ -3065,225 +2884,6 @@ RESULT:
 - Still readable and professional
 */
 
-/* Event Header */
-.event-header {
-    background: var(--color-card);
-    border-radius: var(--radius-md);
-    padding: clamp(16px, 3vw, 20px);
-    border: 2px solid var(--masters-green);
-    margin: 0 auto var(--gap-section);
-    max-width: 1200px;
-    width: min(100%, 1200px);
-    box-shadow: var(--shadow-sm);
-}
-
-.event-header__inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: clamp(20px, 4vw, 32px);
-}
-
-.event-header__countdown,
-.event-header__course {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: clamp(4px, 1vw, 8px) 0;
-}
-
-.event-header__divider {
-    width: 2px;
-    height: 50px;
-    background: linear-gradient(to bottom, transparent, var(--masters-green), transparent);
-    opacity: 0.4;
-    align-self: center;
-}
-
-.event-header__label {
-    font-size: clamp(0.65rem, 1.4vw, 0.75rem);
-    letter-spacing: 0.25em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--masters-green);
-    opacity: 0.7;
-    margin-bottom: 4px;
-}
-
-.event-header__course-name {
-    font-size: clamp(1.1rem, 2.6vw, 1.5rem);
-    color: var(--masters-green);
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    border-left: 3px solid var(--masters-gold);
-    padding-left: 12px;
-    line-height: 1.1;
-}
-
-.countdown {
-    display: grid;
-    grid-auto-flow: column;
-    align-items: center;
-    gap: clamp(8px, 1.5vw, 12px);
-    justify-content: flex-start;
-}
-
-.countdown__unit {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-}
-
-.countdown__number {
-    font-size: clamp(1.5rem, 3.5vw, 2.2rem);
-    font-weight: 800;
-    color: var(--masters-green);
-    letter-spacing: 0.04em;
-    line-height: 1;
-}
-
-.countdown__number--seconds {
-    color: var(--masters-red);
-    border-bottom: 2px solid var(--masters-red);
-    padding-bottom: 2px;
-}
-
-.countdown__label {
-    font-size: clamp(0.6rem, 1.2vw, 0.7rem);
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    color: var(--masters-green);
-    opacity: 0.6;
-    font-weight: 600;
-}
-
-.countdown__divider {
-    font-size: clamp(1.2rem, 2.5vw, 1.6rem);
-    color: var(--masters-green);
-    font-weight: 700;
-    line-height: 1;
-    opacity: 0.4;
-}
-
-.countdown__divider--accent {
-    color: var(--masters-red);
-    opacity: 0.6;
-}
-
-.countdown__number--pulse {
-    animation: countdown-pulse 0.6s ease-out;
-}
-
-@keyframes countdown-pulse {
-    0% {
-        transform: translateY(0);
-    }
-    45% {
-        transform: translateY(-4px);
-    }
-    100% {
-        transform: translateY(0);
-    }
-}
-
-/* Tablet Responsive */
-@media (max-width: 900px) {
-    .event-header {
-        padding: clamp(14px, 2.5vw, 18px);
-    }
-
-    .event-header__inner {
-        gap: clamp(16px, 3vw, 24px);
-    }
-
-    .countdown {
-        gap: clamp(6px, 1.2vw, 10px);
-    }
-}
-
-/* Mobile Responsive */
-@media (max-width: 700px) {
-    .event-header {
-        padding: clamp(14px, 3vw, 18px);
-    }
-
-    .event-header__inner {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-
-    .event-header__divider {
-        width: 100%;
-        height: 1px;
-        background: linear-gradient(to right, transparent, var(--masters-green), transparent);
-        margin: 0;
-    }
-
-    .event-header__countdown,
-    .event-header__course {
-        align-items: center;
-        text-align: center;
-        padding: 6px 0;
-    }
-
-    .event-header__label {
-        text-align: center;
-        margin-bottom: 8px;
-    }
-
-    .event-header__course-name {
-        border-left: none;
-        border-top: 3px solid var(--masters-gold);
-        padding-left: 0;
-        padding-top: 8px;
-        text-align: center;
-        font-size: clamp(1rem, 2.4vw, 1.3rem);
-    }
-
-    .countdown {
-        grid-auto-flow: row;
-        grid-template-columns: repeat(2, 1fr);
-        row-gap: 12px;
-        column-gap: 12px;
-        justify-items: center;
-        justify-content: center;
-        width: 100%;
-    }
-
-    .countdown__divider {
-        display: none;
-    }
-
-    .countdown__unit {
-        width: 100%;
-        max-width: 120px;
-    }
-}
-
-/* Extra Small Mobile */
-@media (max-width: 480px) {
-    .event-header {
-        padding: 12px;
-        margin-bottom: clamp(20px, 5vw, 28px);
-    }
-
-    .event-header__inner {
-        gap: 14px;
-    }
-
-    .countdown {
-        grid-template-columns: 1fr 1fr;
-        row-gap: 16px;
-        column-gap: 12px;
-    }
-
-    .countdown__number {
-        font-size: clamp(2rem, 8vw, 2.6rem);
-    }
-}
 /* Captains Section */
 .captains-section {
     background: var(--color-card);
@@ -4423,40 +4023,6 @@ RESULT:
    ===================================================== */
 
 @media (min-width: 769px) {
-
-  /* ---- NAVBAR: same equal-button strip, a touch larger on desktop ---- */
-  .navbar {
-    padding: 10px var(--pad-page);
-  }
-
-  .nav-container {
-    max-width: 760px;
-    gap: 8px;
-  }
-
-  .nav-link {
-    font-size: 0.82rem;
-    letter-spacing: 0.06em;
-    padding: 13px 8px;
-  }
-
-  /* ---- HERO: Slimmer on desktop — content is the star ---- */
-  .hero {
-    padding: 40px var(--pad-page) 32px;
-    margin-bottom: 0;
-  }
-
-  .hero h1 {
-    font-size: clamp(2.4em, 4vw, 3.2em);
-    letter-spacing: 14px;
-    margin-bottom: 8px;
-  }
-
-  .hero .subtitle {
-    font-size: clamp(0.9em, 1.5vw, 1.1em);
-    letter-spacing: 6px;
-    margin-top: 4px;
-  }
 
   /* ---- CONTAINER: More breathing room on wide screens ---- */
   .container {

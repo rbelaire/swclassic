@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The Classic 2027 - Live Leaderboard</title>
-  <link rel="stylesheet" href="css/styles.css?v=20270913">
+  <link rel="stylesheet" href="css/styles.css?v=20270914">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&display=swap">
   <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#17306e">
+  <meta name="theme-color" content="#123e34">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="The Classic">
@@ -19,7 +19,7 @@
   @media (max-width: 768px) {
     .hero { margin-bottom: 0; padding-top: 28px; padding-bottom: 24px; }
     .section-header { margin: 24px 0 16px; }
-    .section-header h2 { font-size: 1em; letter-spacing: 3px; padding: 8px 0; background: none; border: none; border-radius: 0; border-bottom: 2px solid #17306e; display: block; width: 100%; animation: none; }
+    .section-header h2 { font-size: 1em; letter-spacing: 3px; padding: 8px 0; background: none; border: none; border-radius: 0; border-bottom: 2px solid #123e34; display: block; width: 100%; animation: none; }
     .scorebug { top: 0; border-radius: 0; margin-bottom: 0; }
     .scorebug-team { padding: 10px 14px; gap: 8px; }
     .last-updated { background: none; border: none; border-radius: 0; padding: 8px 0; margin: 16px 0 4px; font-size: 0.8em; }
@@ -169,24 +169,24 @@
   .tl-axis { fill: var(--color-muted); font-size: 9px; font-weight: 600; }
   .tl-grid-line { stroke: var(--color-line); stroke-width: 1; }
   </style>
+  <link rel="stylesheet" href="css/classic.css">
 </head>
 
 <body>
 
 <nav class="navbar">
-  <input type="checkbox" id="nav-toggle" class="nav-toggle">
-        <label for="nav-toggle" class="nav-toggle-label">Menu</label>
   <div class="nav-container">
+            <a class="brand" href="index.html" aria-label="The Classic home"><img src="images/crest.svg" width="40" height="44" alt=""><span>The Classic</span></a>
     <a href="index.html" class="nav-link">Home</a>
     <a href="rules.html" class="nav-link">Rules</a>
-    <a href="leaderboard.html" class="nav-link nav-live active">LIVE</a>
+    <a href="leaderboard.html" class="nav-link nav-live active"><span class="live-dot"></span>Live</a>
     <a href="history.html" class="nav-link">History</a>
     <a href="admin.html" class="nav-link">Admin</a>
   </div>
 </nav>
 
 <div class="hero">
-  <h1>LEADERBOARD</h1>
+  <h1>Leaderboard</h1>
   <div class="subtitle" id="event-subtitle">The Classic</div>
 </div>
 
