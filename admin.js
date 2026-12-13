@@ -9,10 +9,6 @@ const VALID_USERS = ["admin", "foursome1", "foursome2", "foursome3", "foursome4"
 // Scan-to-score tokens now live in data.json (meta.foursomeTokens) so they can
 // be rotated each season from the admin console without a code change.
 let hasUnsavedChanges = false;
-// Drafted players per team (the captain makes one more). Follows the Event Setup
-// "players per team" setting: 6v6 = 5 picks and 3 pairs, 8v8 = 7 picks and 4 pairs.
-function teamPickLimit() { return ClassicTeams.pickLimit(data); }
-
 async function hashPassword(password) {
   const encoder = new TextEncoder();
   const data = encoder.encode(password);
@@ -87,47 +83,22 @@ function showAdmin(initialData) {
   document.getElementById("login-overlay").classList.add("hidden");
   document.getElementById("admin-app").style.display = "";
 
-  // Hide tabs + admin-only buttons for foursome users
-  const tabBar = document.querySelector(".admin-tabs");
-  const clearBtn = document.querySelector(".btn-danger");
-  const archiveBtn = document.getElementById("archive-btn");
-  const eyebrow = document.getElementById("admin-eyebrow");
-  const title = document.getElementById("admin-title");
-  const subtitle = document.getElementById("admin-subtitle");
-
-  if (isFoursomeUser()) {
-    if (tabBar) tabBar.style.display = "none";
-    if (clearBtn) clearBtn.style.display = "none";
-    if (archiveBtn) archiveBtn.style.display = "none";
-    if (eyebrow) eyebrow.textContent = `Foursome ${userFoursome + 1} Scorer`;
-    if (title) title.textContent = `Foursome ${userFoursome + 1}`;
-    if (subtitle) subtitle.textContent = "Enter hole-by-hole scores for your matches.";
-    // Next Hole saves from the one-hole stepper.
-    document.body.classList.add("foursome-mode");
-  } else {
-    document.body.classList.remove("foursome-mode");
-    if (tabBar) tabBar.style.display = "";
-    if (clearBtn) clearBtn.style.display = "";
-    if (archiveBtn) archiveBtn.style.display = "";
-    if (eyebrow) eyebrow.textContent = "Admin Console";
-    if (title) title.textContent = "Admin Console";
-    if (subtitle) subtitle.textContent = "Draft players, build matchups, and enter scores.";
-  }
-
+  document.body.classList.toggle("foursome-mode", isFoursomeUser());
   loadData(initialData);
 }
 
 function logout() {
   if (pendingSave) return showToast("Wait for the save to finish.", "error");
-  if (hasUnsavedChanges && !confirm("You have unsaved changes. Log out anyway?")) return;
+  if ((hasUnsavedChanges || setupDirty) && !confirm("You have unsaved changes. Log out anyway?")) return;
   localStorage.removeItem("adminAuth");
   localStorage.removeItem("adminUser");
   localStorage.removeItem("adminLoginTime");
+  setupDirty = false;
+  fillSnapshot = null;
   adminUser = "";
   data = null;
   foursomeHole = null;
   render._initialized = false;
-  renderEventSetup._done = false;
   document.getElementById("save-reminder").style.display = "none";
   hasUnsavedChanges = false;
   document.getElementById("admin-app").style.display = "none";
@@ -286,11 +257,14 @@ function loadData(initialData) {
  *************************/
 function switchTab(tab) {
   activeTab = tab;
+  window.scrollTo(0, 0);
 
   // Update tab buttons
   document.querySelectorAll(".admin-tab").forEach(btn => btn.classList.remove("active"));
   const activeBtn = document.getElementById(`tab-btn-${tab}`);
   if (activeBtn) activeBtn.classList.add("active");
+
+  document.querySelectorAll(".admin-tab").forEach(btn => btn.setAttribute("aria-pressed", btn === activeBtn));
 
   // Update tab content
   document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
@@ -330,6 +304,8 @@ function render() {
       return;
     }
 
+    document.getElementById("admin-title").textContent = data.meta.eventName || "The Classic";
+    syncSave();
     // Auto-detect tab on first load
     if (!render._initialized) {
       render._initialized = true;
@@ -360,105 +336,50 @@ function render() {
 /*************************
  * DRAFT TAB
  *************************/
+function ranked(team) {
+  return Object.entries(data.players).filter(([, p]) => !team || p.team === team)
+    .sort((a, b) => a[1].rank - b[1].rank);
+}
+
 function renderDraft() {
-  const T = ClassicTeams(data);
-  const gh = document.getElementById("admin-team-green-header");
-  const rh = document.getElementById("admin-team-red-header");
-  if (gh) gh.textContent = T.green.label;
-  if (rh) rh.textContent = T.red.label;
-
-  const players = Object.entries(data.players);
-  const teamGreen = players.filter(([, p]) => p.team === "green" && !p.captain).sort((a, b) => a[1].rank - b[1].rank);
-  const teamRed = players.filter(([, p]) => p.team === "red" && !p.captain).sort((a, b) => a[1].rank - b[1].rank);
-  const pool = players.filter(([, p]) => p.team === null && !p.captain).sort((a, b) => a[1].rank - b[1].rank);
   const { state, text } = ClassicTeams.draftStatus(data);
-  const status = document.getElementById("admin-draft-status");
-  status.className = `draft-status draft-status--${state}`;
-  status.textContent = state === "complete" ? "Draft complete — open Pairs" : text;
-
-  // Team columns
-  renderAdminTeamColumn("admin-team-green-slots", teamGreen, teamPickLimit());
-  renderAdminTeamColumn("admin-team-red-slots", teamRed, teamPickLimit());
-
-  // Player pool
-  renderDraftPool(pool);
-}
-
-function renderAdminTeamColumn(elId, players, slots) {
-  const el = document.getElementById(elId);
-  if (!el) return;
-
-  let html = "";
-  for (let i = 0; i < slots; i++) {
-    const entry = players[i];
-    if (entry) {
-      const [id, p] = entry;
-      html += `
-        <div class="draft-slot draft-slot--filled" style="animation-delay: ${i * 0.08}s">
-          <div class="draft-slot__rank">#${p.rank}</div>
-          <div class="draft-slot__name">${escapeHTML(p.name)}</div>
-          <div class="draft-slot__pops">${p.pops} pops</div>
-          <button class="draft-slot__undraft" onclick="undraftPlayer('${id}')">Remove</button>
-        </div>`;
-    } else {
-      html += `
-        <div class="draft-slot draft-slot--empty">
-          <div class="draft-slot__placeholder">Pick ${i + 1}</div>
-        </div>`;
-    }
+  const size = ClassicTeams.teamSize(data);
+  const sides = ["green", "red"];
+  const counts = sides.map(team => ranked(team).length);
+  document.getElementById("admin-draft-status").textContent = state === "complete"
+    ? "Teams full · unassigned players are alternates" : text;
+  document.getElementById("to-pairs").hidden = state !== "complete";
+  const list = document.getElementById("draft-list");
+  list.innerHTML = `<div class="player-line legend"><span>Player · seed</span>
+    <span class="red-side">Red ${counts[0]}/${size}</span><span class="blue-side">Blue ${counts[1]}/${size}</span></div>`;
+  for (const [id, p] of ranked()) {
+    const row = document.createElement("div");
+    row.className = "player-line";
+    row.innerHTML = `<div><small>#${Number(p.rank)}</small><b>${escapeHTML(p.name)}</b>
+      <small>${p.captain ? "Captain" : Number(p.pops) + " pops"}</small></div>`;
+    sides.forEach((team, i) => {
+      const selected = p.team === team;
+      const button = document.createElement("button");
+      button.className = i ? "blue-side" : "red-side";
+      button.textContent = (selected ? "✓ " : "") + (i ? "Blue" : "Red");
+      button.setAttribute("aria-label", (selected ? "Remove " : "Assign ") + p.name + (selected ? " from " : " to ") + (i ? "Blue" : "Red"));
+      button.setAttribute("aria-pressed", selected);
+      button.disabled = p.captain || (!selected && (p.team != null || counts[i] >= size));
+      button.onclick = () => {
+        if (selected) return undraftPlayer(id);
+        p.team = team;
+        markUnsaved();
+        render();
+      };
+      row.append(button);
+    });
+    list.append(row);
   }
-  el.innerHTML = html;
-}
-
-function renderDraftPool(pool) {
-  const header = document.getElementById("admin-pool-header");
-  const grid = document.getElementById("admin-pool-grid");
-  if (!header || !grid) return;
-
-  if (pool.length === 0) {
-    header.style.display = "none";
-    grid.innerHTML = "";
-    return;
-  }
-  header.style.display = "";
-
-  const T = ClassicTeams(data);
-  grid.innerHTML = pool.map(([id, p]) => {
-    const greenBtn = `<button class="btn-green" onclick="draftPlayer('${id}', 'green')">${escapeHTML(T.green.label)}</button>`;
-    const redBtn = `<button class="btn-red" onclick="draftPlayer('${id}', 'red')">${escapeHTML(T.red.label)}</button>`;
-
-    return `
-      <div class="draft-pool-card player-card">
-        <div class="rank-badge">${p.rank}</div>
-        <div class="pool-player-name">${escapeHTML(p.name)}</div>
-        <div class="pool-player-info">${p.pops} pops</div>
-        <div class="pool-actions">
-          ${greenBtn}
-          ${redBtn}
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function draftPlayer(id, team) {
-  if (!data.players[id]) return;
-
-  // Count drafted players on the team (captains don't count toward the 5 picks).
-  const teamCount = Object.values(data.players).filter(p => p.team === team && !p.captain).length;
-  if (teamCount >= teamPickLimit()) {
-    const T = ClassicTeams(data);
-    alert(`${T.label(team)} is full (${teamPickLimit()} picks plus the captain).`);
-    return;
-  }
-
-  data.players[id].team = team;
-  markUnsaved();
-  render();
 }
 
 function undraftPlayer(id) {
-  if (!confirm(`Remove ${data.players[id].name} from their team?`)) return;
+  const paired = data.matches.some(m => [...m.playerIds, ...m.partnerIds].includes(id));
+  if (paired && !confirm(`Remove ${data.players[id].name} from their team and pair?`)) return;
 
   data.players[id].team = null;
 
@@ -477,79 +398,50 @@ function undraftPlayer(id) {
 /*************************
  * MATCHUP BUILDER TAB
  *************************/
+let fillSnapshot;
+function fillPairs() {
+  const used = new Set(data.matches.flatMap(m => [...m.playerIds, ...m.partnerIds]));
+  const remaining = ["green","red"].map(team => ranked(team).map(([id]) => id).filter(id => !used.has(id)));
+  fillSnapshot = data.matches.map(m => ({ playerIds: [...m.playerIds], partnerIds: [...m.partnerIds] }));
+  for (const m of data.matches) {
+    for (const side of [0, 1]) {
+      for (const slot of [0, 1]) {
+        if (!getMatchSlot(m, side, slot)) setMatchSlot(m, side, slot, remaining[side].shift());
+      }
+    }
+  }
+  markUnsaved();
+  render();
+}
+
+function undoFill() {
+  data.matches.forEach((m, i) => Object.assign(m, fillSnapshot[i]));
+  fillSnapshot = null;
+  markUnsaved();
+  render();
+}
+
 function renderMatchupBuilder() {
   const container = document.getElementById("matchup-builder-container");
-  const statusEl = document.getElementById("matchup-status");
-  if (!container) return;
-
-  const T = ClassicTeams(data);
-  const greenPlayers = Object.entries(data.players)
-    .filter(([id, p]) => p.team === "green")
-    .sort((a, b) => a[1].rank - b[1].rank);
-  const redPlayers = Object.entries(data.players)
-    .filter(([id, p]) => p.team === "red")
-    .sort((a, b) => a[1].rank - b[1].rank);
-
   const draft = ClassicTeams.draftStatus(data);
-  if (draft.state !== "complete") {
-    if (statusEl) {
-      statusEl.className = "draft-status draft-status--waiting";
-      statusEl.textContent = draft.text;
-    }
-    container.innerHTML = "";
-    return;
-  }
-
-  // Find which players are already assigned to matches
-  const assignedGreen = new Set();
-  const assignedRed = new Set();
-  data.matches.forEach(match => {
-    [0, 1].forEach(side => {
-      ClassicTeams.pairIds(match, side).forEach(id => {
-        const p = data.players[id];
-        if (!p) return;
-        if (p.team === "green") assignedGreen.add(id);
-        if (p.team === "red") assignedRed.add(id);
-      });
-    });
-  });
-
-  const matchSlots = ClassicTeams.teamSize(data);
-  const allAssigned = assignedGreen.size === matchSlots && assignedRed.size === matchSlots;
-  if (statusEl) {
-    if (allAssigned) {
-      statusEl.className = "draft-status draft-status--complete";
-      statusEl.textContent = "Pairs ready — open Scores to enter results.";
-    } else {
-      statusEl.className = "draft-status draft-status--live";
-      statusEl.textContent = `Assign pairs to each match (${assignedGreen.size + assignedRed.size}/${matchSlots * 2} players assigned)`;
-    }
-  }
-
-  // One 2v2 match per foursome: two dropdowns per side (lead + partner).
-  let html = "";
-  data.matches.forEach((match, matchIndex) => {
-    html += `<div class="matchup-builder-foursome"><h3>Foursome ${matchIndex + 1}</h3>`;
-    html += `<div class="matchup-builder-match">`;
-
-    html += `<div>
-      <label>${escapeHTML(T.green.label)}</label>
-      ${buildMatchupSelect(match, 0, 0, matchIndex, greenPlayers, assignedGreen)}
-      ${buildMatchupSelect(match, 0, 1, matchIndex, greenPlayers, assignedGreen)}
-    </div>`;
-
-    html += `<div class="matchup-builder-vs">VS</div>`;
-
-    html += `<div>
-      <label>${escapeHTML(T.red.label)}</label>
-      ${buildMatchupSelect(match, 1, 0, matchIndex, redPlayers, assignedRed)}
-      ${buildMatchupSelect(match, 1, 1, matchIndex, redPlayers, assignedRed)}
-    </div>`;
-
-    html += `</div></div>`; // end match, end foursome
-  });
-
-  container.innerHTML = html;
+  const ready = draft.state === "complete";
+  const assigned = new Set(data.matches.flatMap(m => [...m.playerIds, ...m.partnerIds]).filter(Boolean));
+  const done = ready && data.matches.every(isValidMatchup) && assigned.size === data.matches.length * 4;
+  document.getElementById("matchup-status").textContent = !ready ? draft.text : done
+    ? "All pairs assigned" : `${assigned.size} of ${data.matches.length * 4} assigned · Fill adds remaining players in rank order.`;
+  document.getElementById("fill").hidden = !ready || done;
+  document.getElementById("undo-fill").hidden = !fillSnapshot;
+  const next = document.getElementById("next-task");
+  next.hidden = ready && !done;
+  next.textContent = done ? "Enter scores →" : "Back to draft";
+  next.onclick = () => switchTab(done ? "scores" : "draft");
+  container.innerHTML = ready ? data.matches.map((m, i) => `
+    <section class="pair-box"><h3>Match ${i + 1}</h3>
+      ${["green","red"].map((team, side) => `<div class="${side ? "blue" : "red"}-side">
+        <b>${side ? "Blue" : "Red"}</b>
+        ${[0,1].map(slot => buildMatchupSelect(m, side, slot, i, ranked(team), assigned)).join("")}
+      </div>`).join("")}
+    </section>`).join("") : "";
 }
 
 // Read/write one slot of a match. Slot 0 is the side's lead (playerIds), slot 1
@@ -570,8 +462,8 @@ function setMatchSlot(match, side, slot, id) {
 
 function buildMatchupSelect(match, side, slot, matchIndex, teamPlayers, assignedSet) {
   const currentId = getMatchSlot(match, side, slot);
-  let html = `<select onchange="updateMatchupPlayer(${matchIndex}, ${side}, ${slot}, this.value)">`;
-  html += `<option value="">-- ${slot === 0 ? "Player 1" : "Player 2"} --</option>`;
+  let html = `<select aria-label="Match ${matchIndex+1}, ${side ? 'Blue' : 'Red'}, player ${slot+1}" onchange="updateMatchupPlayer(${matchIndex}, ${side}, ${slot}, this.value)">`;
+  html += `<option value="">Player ${slot + 1}</option>`;
 
   teamPlayers.forEach(([id, p]) => {
     // Show if: currently selected for this slot, or not assigned elsewhere
@@ -587,6 +479,7 @@ function buildMatchupSelect(match, side, slot, matchIndex, teamPlayers, assigned
 }
 
 function updateMatchupPlayer(matchIndex, side, slot, playerId) {
+  fillSnapshot = null;
   setMatchSlot(data.matches[matchIndex], side, slot, playerId);
   markUnsaved();
   render();
@@ -596,55 +489,21 @@ function updateMatchupPlayer(matchIndex, side, slot, playerId) {
  * SCORE ENTRY TAB
  *************************/
 function renderStats() {
-  const statuses = data.matches.map(match => ClassicTeams.score(match).status);
-  const complete = statuses.filter(s => s === "complete").length;
-  const inProgress = statuses.filter(s => s === "in_progress").length;
-  const notStarted = statuses.length - complete - inProgress;
-  const progress = Math.round(complete / statuses.length * 100);
+  const complete = data.matches.filter(m => ClassicTeams.score(m).status === "complete").length;
+  const final = complete === data.matches.length;
   document.getElementById("stat-complete").textContent = complete;
-  document.getElementById("stat-in-progress").textContent = inProgress;
-  document.getElementById("stat-not-started").textContent = notStarted;
-  document.getElementById("stat-progress").textContent = progress + "%";
+  document.getElementById("group-count").textContent = data.matches.length;
+  document.getElementById("score-label").textContent = final ? "Final" : "Projected";
+  document.getElementById("archive-btn").hidden = !final;
 }
 
 function renderTotals() {
   const totals = ClassicTeams.totals(data);
-  const T = ClassicTeams(data);
-
-  const gName = document.getElementById("total-green-name");
-  const rName = document.getElementById("total-red-name");
-  if (gName) gName.textContent = T.green.label;
-  if (rName) rName.textContent = T.red.label;
-
-  document.getElementById("total-green").textContent = totals.green.toFixed(1);
-  document.getElementById("total-red").textContent = totals.red.toFixed(1);
-
-  const greenCard = document.querySelector(".total-card.green");
-  const redCard = document.querySelector(".total-card.red");
-
-  greenCard.classList.remove("winning");
-  redCard.classList.remove("winning");
-
-  if (totals.green > totals.red) {
-    greenCard.classList.add("winning");
-  } else if (totals.red > totals.green) {
-    redCard.classList.add("winning");
-  }
+  for (const team of ["green", "red"]) document.getElementById("total-" + team).textContent = totals[team];
 }
 
 function renderFoursomes() {
-  const container = document.getElementById("foursomes");
-  container.innerHTML = "";
-
-  data.matches.forEach((match, index) => {
-    const group = document.createElement("div");
-    group.className = "foursome-container";
-    const title = document.createElement("div");
-    title.className = "foursome-title";
-    title.textContent = `Foursome ${index + 1}`;
-    group.append(title, buildMatch(match, index));
-    container.appendChild(group);
-  });
+  document.getElementById("foursomes").replaceChildren(...data.matches.map(buildMatch));
 }
 
 let foursomeHole = null; // 1..18, the hole currently on screen
@@ -692,17 +551,21 @@ function renderFoursomeStepper() {
     const cls = "fs-pill"
       + (n === h ? " fs-pill--current" : "")
       + (done ? " fs-pill--done" : some ? " fs-pill--partial" : "");
-    strip += `<button class="${cls}" onclick="fsGoHole(${n})">${n}</button>`;
+    strip += `<button class="${cls}" aria-current="${n === h ? "step" : "false"}" aria-label="Hole ${n}${done ? ", scored" : ""}" onclick="fsGoHole(${n})">${n}</button>`;
   }
   strip += "</div>";
 
   const head = `<div class="fs-holehead">
-      <div class="fs-holenum">HOLE ${h}</div>
+      <div class="fs-holenum">Hole ${h}</div>
       <div class="fs-holemeta">${nineName} &middot; Par ${par}</div>
     </div>`;
 
   let cards = "";
   ms.forEach(({ i, match }) => {
+    if (match.closed) {
+      cards += `<div class="fs-card fs-card--invalid">Match final · ask the organizer to reopen it for corrections.</div>`;
+      return;
+    }
     if (!isValidMatchup(match)) {
       cards += `<div class="fs-card fs-card--invalid">Match ${match.id}: pairs not set — ask the admin.</div>`;
       return;
@@ -717,7 +580,7 @@ function renderFoursomeStepper() {
 
     cards += `
       <div class="fs-card" style="--cL:${cL};--cR:${cR}">
-        <div class="fs-cardtop"><span class="fs-mtitle">Match ${match.id}</span></div>
+        <div class="fs-cardtop"><span class="fs-mtitle">Who won the hole?</span></div>
         <div class="fs-btns">
           <button class="fs-btn fs-btn--l ${v === 1 ? "active" : ""}" onclick="setHoleResult(${i}, ${h}, 1)">${p1Name}</button>
           <button class="fs-btn fs-btn--tie ${v === 0.5 ? "active" : ""}" onclick="setHoleResult(${i}, ${h}, 0.5)">Tie</button>
@@ -726,7 +589,7 @@ function renderFoursomeStepper() {
       </div>`;
   });
 
-  const nextLabel = h < 18 ? "Next Hole &rarr;" : "Finish &amp; Save &check;";
+  const nextLabel = h < 18 ? "Next →" : "Finish &amp; save";
   const nav = `<div class="fs-nav">
       <button class="fs-navbtn fs-navbtn--prev" ${h <= 1 ? "disabled" : ""} onclick="fsPrev()">&larr; Prev</button>
       <div class="fs-navstatus" id="fs-savestatus">${hasUnsavedChanges ? "Unsaved" : "Saved &check;"}</div>
@@ -740,8 +603,7 @@ function renderFoursomeStepper() {
 
   container.innerHTML = `<div class="fs-stepper">${top}${strip}${head}${cards}${nav}</div>`;
 
-  const cur = container.querySelector(".fs-pill--current");
-  if (cur && cur.scrollIntoView) cur.scrollIntoView({ inline: "center", block: "nearest" });
+
 }
 
 // Set a hole result for one match and refresh the stepper in place.
@@ -763,77 +625,21 @@ function buildMatch(match, matchIndex) {
     div.classList.add("expanded");
   }
 
-  const front = match.points.front9;
-  const back = match.points.back9;
-  const bothDecided = ClassicTeams.score(match).decided;
   const closed = !!match.closed;
-  const anyPlayed = front !== null || back !== null;
-
-  let status = "not-started";
-  let statusText = "Not Started";
-  if (closed || bothDecided) {
-    status = "complete";
-    statusText = "Final";
-    div.classList.add("complete");
-  } else if (anyPlayed) {
-    status = "in-progress";
-    statusText = "In Progress";
-  }
-  if (closed) div.classList.add("closed");
-
   const valid = isValidMatchup(match);
-  const anySet = [0, 1].some(side => ClassicTeams.pairIds(match, side).length > 0);
-  if (!valid && anySet) {
-    div.classList.add("invalid");
-  }
-
-  const pairLabel = side => {
-    const ids = ClassicTeams.pairIds(match, side);
-    if (!ids.length) return "Not Selected";
-    return ids.map(id => escapeHTML(data.players[id].name) + (data.players[id].captain ? ' (Capt)' : '')).join(" &amp; ");
-  };
-  const p1 = ClassicTeams.pairIds(match, 0).length > 0;
-  const p2 = ClassicTeams.pairIds(match, 1).length > 0;
-  const p1Name = pairLabel(0);
-  const p2Name = pairLabel(1);
-
-  const header = `
-    <div class="match-header" onclick="toggleMatch(${matchIndex})">
-      <div class="match-title">Match ${match.id}</div>
-      <div class="match-status-badge ${status}">${statusText}</div>
-    </div>
-    <div class="match-preview" onclick="toggleMatch(${matchIndex})">
-      <div><strong>${p1Name}</strong> vs <strong>${p2Name}</strong></div>
-      <div>
-        F9: ${front === null ? "-" : front} |
-        B9: ${back === null ? "-" : back} |
-        Tot: ${match.points.total == null ? "-" : match.points.total}
-      </div>
-    </div>
-  `;
-
-  const playerSelects = `
-      <div class="teams-row">
-        <div class="team-select-box team-green">
-          <label>${escapeHTML(ClassicTeams(data).green.label)} Pair</label>
-          ${buildTeamSelect(match, 0, 0, matchIndex, 'green')}
-          ${buildTeamSelect(match, 0, 1, matchIndex, 'green')}
-        </div>
-        <div class="vs-text">VS</div>
-        <div class="team-select-box team-red">
-          <label>${escapeHTML(ClassicTeams(data).red.label)} Pair</label>
-          ${buildTeamSelect(match, 1, 0, matchIndex, 'red')}
-          ${buildTeamSelect(match, 1, 1, matchIndex, 'red')}
-        </div>
-      </div>`;
-
+  const names = [0,1].map(side => escapeHTML(ClassicTeams.pairName(match, side, data.players) || "Unassigned"));
+  div.classList.toggle("closed", closed);
+  div.classList.toggle("reversed", data.players[match.playerIds[0]]?.team === "red");
+  const header = `<button class="match-header" aria-expanded="${expandedMatches.has(matchIndex)}" onclick="toggleMatch(${matchIndex})">
+      <span>Match ${matchIndex+1}</span><span class="match-status-badge">${matchLabel(match)}</span>
+      <span class="lineup"><b class="red-side">${names[0]}</b> vs <b class="blue-side">${names[1]}</b></span>
+    </button>`;
   const closeBtn = valid
     ? `<button class="match-btn ${closed ? 'match-btn--reopen' : 'match-btn--close'}" onclick="toggleCloseMatch(${matchIndex})">${closed ? 'Reopen Match' : 'Close Out — Final'}</button>`
     : '';
   const details = `
     <div class="match-details">
-      ${!valid && (p1 || p2) ? '<div class="error-message">Invalid matchup: each side needs two different players from the same team, one pair per team.</div>' : ''}
-      ${playerSelects}
+      ${valid ? "" : '<button onclick="switchTab(\'matchups\')">Set pairs →</button>'}
       ${valid ? buildHoleByHoleGrid(match, matchIndex) : ''}
       <div class="match-actions">
         ${closeBtn}
@@ -845,26 +651,16 @@ function buildMatch(match, matchIndex) {
   `;
 
   div.innerHTML = header + details;
+  if (closed) div.querySelectorAll(".hole-scoring-section button,.hole-scoring-section input").forEach(el => el.disabled = true);
   return div;
 }
 
-function buildTeamSelect(match, side, slot, matchIndex, team) {
-  const selectId = `player-${matchIndex}-${side}-${slot}`;
-  let html = `<select id="${selectId}" onchange="updatePlayer(${matchIndex}, ${side}, ${slot}, this.value)">`;
-  html += `<option value="">-- Select Player ${slot + 1} --</option>`;
-
-  const sortedPlayers = Object.entries(data.players)
-    .filter(([id, p]) => p.team === team)
-    .sort((a, b) => a[1].rank - b[1].rank);
-
-  sortedPlayers.forEach(([id, p]) => {
-    const selected = getMatchSlot(match, side, slot) === id ? 'selected' : '';
-    const label = p.captain ? `${escapeHTML(p.name)} (Capt)` : escapeHTML(p.name);
-    html += `<option value="${id}" ${selected}>${label}</option>`;
-  });
-
-  html += '</select>';
-  return html;
+function matchLabel(match) {
+  const { status, total } = ClassicTeams.score(match);
+  if (match.closed) return "Locked";
+  if (status === "complete") return "Final";
+  if (!isValidMatchup(match)) return "Set pairs";
+  return total.played ? `${total.played} / 18 holes` : "Not started";
 }
 
 /*************************
@@ -884,9 +680,12 @@ function winnerFromGross(match, holeNum, g1, g2) {
 }
 
 function toggleGross(matchIndex) {
+  const panel = document.getElementById(`match-${matchIndex}`);
+  const back = panel.querySelector(".hole-scoring-section").classList.contains("back");
   if (grossMatches.has(matchIndex)) grossMatches.delete(matchIndex);
   else grossMatches.add(matchIndex);
-  render();
+  panel.querySelector(".hole-scoring-section").outerHTML = buildHoleByHoleGrid(data.matches[matchIndex], matchIndex);
+  if (back) showNine(panel.querySelector(".nine-switch button:last-child"), true);
 }
 
 function setHoleGross(matchIndex, holeNum, playerIndex, value) {
@@ -914,8 +713,8 @@ function nineSummaryText(st, p1Name, p2Name) {
 }
 
 function buildHoleByHoleGrid(match, matchIndex) {
-  const p1Name = escapeHTML(ClassicTeams.pairName(match, 0, data.players) || "Red");
-  const p2Name = escapeHTML(ClassicTeams.pairName(match, 1, data.players) || "Blue");
+  const p1Name = data.players[match.playerIds[0]]?.team === "red" ? "Blue" : "Red";
+  const p2Name = p1Name === "Red" ? "Blue" : "Red";
   const holes = match.points.holes || {};
 
   const { front9: f9, back9: b9, total: t18 } = ClassicTeams.score(match);
@@ -944,14 +743,19 @@ function buildHoleByHoleGrid(match, matchIndex) {
 
   // Optional gross-score mode (team score per hole; no handicap strokes)
   const grossMode = grossMatches.has(matchIndex);
-  const popsNote = "No handicap strokes";
+  const popsNote = "Tap again to clear";
   html += `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0; flex-wrap:wrap;">
     <label style="font-size:0.85em; color:#0d3d1f; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer;">
-      <input type="checkbox" onchange="toggleGross(${matchIndex})" ${grossMode ? "checked" : ""}> Gross scoring (auto-scores holes)
+      <input type="checkbox" onchange="toggleGross(${matchIndex})" ${grossMode ? "checked" : ""}> Enter strokes
     </label>
     <span style="font-size:0.78em; color:#006747; font-weight:600;">${popsNote}</span>
   </div>`;
   const gross = match.points.gross || {};
+
+  html += `<div class="nine-switch">
+    <button aria-pressed="true" onclick="showNine(this, false)">Front 9</button>
+    <button aria-pressed="false" onclick="showNine(this, true)">Back 9</button>
+  </div>`;
 
   // Front 9 grid
   html += `<div class="hole-grid-section">
@@ -975,6 +779,12 @@ function buildHoleByHoleGrid(match, matchIndex) {
 
   html += `</div>`;
   return html;
+}
+
+function showNine(button, back) {
+  const panel = button.closest(".hole-scoring-section");
+  panel.classList.toggle("back", back);
+  panel.querySelectorAll(".nine-switch button").forEach(el => el.setAttribute("aria-pressed", el === button));
 }
 
 function buildHoleRow(holeNum, value, p1Name, p2Name, matchIndex, grossMode, gross, redundant) {
@@ -1002,9 +812,9 @@ function buildHoleRow(holeNum, value, p1Name, p2Name, matchIndex, grossMode, gro
         <span class="hole-par">Par ${par}</span>
       </div>
       <div class="hole-buttons">
-        <button class="hole-btn hole-btn-p1 ${isP1 ? 'active' : ''}" data-hole="${holeNum}" data-res="1" onclick="setHoleResult(${matchIndex}, ${holeNum}, 1)">${p1Name}</button>
-        <button class="hole-btn hole-btn-halved ${isHalved ? 'active' : ''}" data-hole="${holeNum}" data-res="0.5" onclick="setHoleResult(${matchIndex}, ${holeNum}, 0.5)">Tie</button>
-        <button class="hole-btn hole-btn-p2 ${isP2 ? 'active' : ''}" data-hole="${holeNum}" data-res="0" onclick="setHoleResult(${matchIndex}, ${holeNum}, 0)">${p2Name}</button>
+        <button aria-label="Hole ${holeNum}, ${p1Name}" aria-pressed="${isP1}" class="hole-btn hole-btn-p1 ${isP1 ? 'active' : ''}" data-hole="${holeNum}" data-res="1" onclick="setHoleResult(${matchIndex}, ${holeNum}, 1)">${p1Name}</button>
+        <button aria-label="Hole ${holeNum}, Tie" aria-pressed="${isHalved}" class="hole-btn hole-btn-halved ${isHalved ? 'active' : ''}" data-hole="${holeNum}" data-res="0.5" onclick="setHoleResult(${matchIndex}, ${holeNum}, 0.5)">Tie</button>
+        <button aria-label="Hole ${holeNum}, ${p2Name}" aria-pressed="${isP2}" class="hole-btn hole-btn-p2 ${isP2 ? 'active' : ''}" data-hole="${holeNum}" data-res="0" onclick="setHoleResult(${matchIndex}, ${holeNum}, 0)">${p2Name}</button>
       </div>
       ${grossRow}
     </div>`;
@@ -1012,6 +822,7 @@ function buildHoleRow(holeNum, value, p1Name, p2Name, matchIndex, grossMode, gro
 
 function setHoleResult(matchIndex, holeNum, value) {
   const match = data.matches[matchIndex];
+  if (match.closed) return showToast("Match locked. Ask the organizer to reopen it.", "error");
   const current = match.points.holes?.[holeNum];
   ClassicTeams.recordHole(match, holeNum, current === value ? null : value);
   markUnsaved();
@@ -1026,8 +837,8 @@ function updateMatchInPlace(matchIndex) {
   const matchEl = document.getElementById(`match-${matchIndex}`);
   if (!matchEl) { render(); return; }
 
-  const p1Name = escapeHTML(ClassicTeams.pairName(match, 0, data.players) || "Red");
-  const p2Name = escapeHTML(ClassicTeams.pairName(match, 1, data.players) || "Blue");
+  const p1Name = data.players[match.playerIds[0]]?.team === "red" ? "Blue" : "Red";
+  const p2Name = p1Name === "Red" ? "Blue" : "Red";
   const holes = match.points.holes || {};
 
   // Update each hole's button highlight from the current value. Buttons are
@@ -1037,7 +848,8 @@ function updateMatchInPlace(matchIndex) {
     const h = Number(btn.getAttribute('data-hole'));
     const res = Number(btn.getAttribute('data-res')); // 1, 0.5, or 0
     const v = holes[h];
-    btn.classList.toggle('active', v !== null && v !== undefined && v === res);
+    btn.classList.toggle("active", v === res);
+    btn.setAttribute("aria-pressed", v === res);
   });
 
   // Update the nine-result summary bar (clinch-aware) and dim dead holes.
@@ -1068,32 +880,13 @@ function updateMatchInPlace(matchIndex) {
     row.classList.toggle('hole-row--redundant', st.clinched && t18.clinched && (v === null || v === undefined));
   });
 
-  // Update match header status badge (Final once both nines are decided).
-  const front = match.points.front9;
-  const back = match.points.back9;
   const bothDecided = f9.decided && b9.decided && t18.decided;
   const closed = !!match.closed;
-  let status = 'not-started';
-  let statusText = 'Not Started';
-  if (closed || bothDecided) { status = 'complete'; statusText = 'Final'; }
-  else if (front !== null || back !== null) { status = 'in-progress'; statusText = 'In Progress'; }
-
-  const badge = matchEl.querySelector('.match-status-badge');
-  if (badge) {
-    badge.className = `match-status-badge ${status}`;
-    badge.textContent = statusText;
-  }
-  matchEl.classList.toggle('complete', closed || bothDecided);
+  matchEl.querySelector(".match-status-badge").textContent = matchLabel(match);
 
   // Toggle the "match decided" nudge.
   const note = document.getElementById(`decided-note-${matchIndex}`);
   if (note) note.style.display = (bothDecided && !closed) ? '' : 'none';
-
-  // Update match preview F9/B9 line
-  const preview = matchEl.querySelector('.match-preview div:last-child');
-  if (preview) {
-    preview.textContent = `F9: ${front === null ? '-' : front} | B9: ${back === null ? '-' : back} | Tot: ${match.points.total == null ? '-' : match.points.total}`;
-  }
 
   // Also update the totals panel (non-destructive)
   if (!isFoursomeUser()) { renderTotals(); renderStats(); }
@@ -1112,12 +905,6 @@ function isValidMatchup(match) {
 /*************************
  * UPDATE FUNCTIONS
  *************************/
-function updatePlayer(matchIndex, side, slot, playerId) {
-  setMatchSlot(data.matches[matchIndex], side, slot, playerId);
-  markUnsaved();
-  render();
-}
-
 function clearAll() {
   if (!confirm("Reset EVERYTHING? This will undo the draft, matchups, and all scores.")) return;
   if (!confirm("Are you sure? This cannot be undone without re-drafting.")) return;
@@ -1137,12 +924,13 @@ function clearAll() {
 // stale cached copy (loadData skips the network while classicUnsaved is set).
 function discardAndReload() {
   hasUnsavedChanges = false;
+  setupDirty = false;
+  fillSnapshot = null;
   try { localStorage.removeItem(unsavedKey()); } catch (e) {}
   try { localStorage.removeItem(dataKey()); } catch (e) {}
   loadedLastUpdated = null;
   data = null;
   render._initialized = false;
-  renderEventSetup._done = false;
   showToast("Loading the latest…");
   loadData();
 }
@@ -1179,7 +967,10 @@ function toggleMatch(index) {
     expandedMatches.add(index);
   }
   const match = document.getElementById(`match-${index}`);
-  if (match) match.classList.toggle("expanded", expandedMatches.has(index));
+  if (match) {
+    match.classList.toggle("expanded", expandedMatches.has(index));
+    match.querySelector(".match-header").setAttribute("aria-expanded", expandedMatches.has(index));
+  }
 }
 
 // Close a match out (lock it Final) or reopen it for edits. The per-nine
@@ -1198,21 +989,36 @@ function toggleCloseMatch(matchIndex) {
 /*************************
  * UNSAVED CHANGES
  *************************/
+let setupDirty = false;
+document.getElementById("event-setup").oninput = () => {
+  setupDirty = true;
+  document.getElementById("es-status").textContent = "";
+  syncSave();
+};
+
+function syncSave() {
+  const dirty = setupDirty || hasUnsavedChanges;
+  const button = document.getElementById("save-btn");
+  document.getElementById("save-reminder").style.display = dirty ? "block" : "none";
+  button.disabled = !!pendingSave || !dirty;
+  button.textContent = pendingSave ? "Saving…" : dirty ? "Save" : "Saved ✓";
+}
+
+function saveChanges() {
+  if (setupDirty) return saveEventInfo();
+  return saveData();
+}
+
 let revision = 0;
 function markUnsaved() {
   revision++;
+  if (activeTab !== "matchups") fillSnapshot = null;
   hasUnsavedChanges = true;
   // Persist in-progress edits to this device so a reload or dead-zone doesn't
   // lose them; the flag tells loadData not to overwrite them from the server.
   try { if (typeof data !== "undefined" && data) saveCachedData(data); } catch (e) {}
   try { localStorage.setItem(unsavedKey(), "1"); } catch (e) {}
-  document.getElementById("save-reminder").style.display = "block";
-  const btn = document.getElementById("save-btn");
-  if (btn) {
-    btn.classList.add("unsaved");
-    btn.style.background = "#c22e2e";
-    btn.style.color = "#fff";
-  }
+  syncSave();
   const fss = document.getElementById("fs-savestatus");
   if (fss) fss.textContent = "Unsaved";
 }
@@ -1220,13 +1026,7 @@ function markUnsaved() {
 function markSaved() {
   hasUnsavedChanges = false;
   try { localStorage.removeItem(unsavedKey()); } catch (e) {}
-  document.getElementById("save-reminder").style.display = "none";
-  const btn = document.getElementById("save-btn");
-  if (btn) {
-    btn.classList.remove("unsaved");
-    btn.style.background = "";
-    btn.style.color = "";
-  }
+  syncSave();
   const fss = document.getElementById("fs-savestatus");
   if (fss) fss.textContent = "Saved ✓";
 }
@@ -1247,7 +1047,7 @@ function showToast(message, type = "success") {
 }
 
 window.addEventListener('beforeunload', (e) => {
-  if (hasUnsavedChanges) {
+  if (hasUnsavedChanges || setupDirty) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -1264,7 +1064,7 @@ window.addEventListener('online', () => {
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') {
     e.preventDefault();
-    if (hasUnsavedChanges) saveData();
+    if (hasUnsavedChanges || setupDirty) saveChanges();
   }
 });
 
@@ -1283,7 +1083,6 @@ async function upload(force = false) {
   const group = isFoursomeUser() ? userFoursome : null;
   const snapshot = structuredClone(data);
   const button = document.getElementById("save-btn");
-  const label = button.textContent;
   button.disabled = true;
   button.textContent = "Saving…";
   pendingSave = (async () => {
@@ -1313,8 +1112,7 @@ async function upload(force = false) {
     await pendingSave;
   } finally {
     pendingSave = null;
-    button.textContent = label;
-    button.disabled = false;
+    syncSave();
   }
 }
 
@@ -1462,7 +1260,7 @@ function genToken() {
 // Populate the Event Setup fields from the current meta (once, so it doesn't
 // clobber the admin while they're typing).
 function renderEventSetup() {
-  if (renderEventSetup._done) return;
+  if (setupDirty) return;
   const m = (data && data.meta) || {};
   const set = (id, v) => { document.getElementById(id).value = v; };
   set("es-name", m.eventName || "");
@@ -1473,7 +1271,6 @@ function renderEventSetup() {
   set("es-tees", Array.isArray(m.teeTimes) ? m.teeTimes.join(", ") : "");
   const sizeEl = document.getElementById("es-size");
   if (sizeEl) sizeEl.value = String(ClassicTeams.teamSize(data));
-  renderEventSetup._done = true;
 }
 
 function readEventInputs() {
@@ -1530,7 +1327,10 @@ function saveEventInfo() {
     const err = applyTeamSize(sizeEl.value);
     if (err) { showToast(err, "error"); return; }
   }
+  setupDirty = false;
+  fillSnapshot = null;
   data.meta = Object.assign({}, data.meta, info);
+  render();
   if (statusEl) statusEl.textContent = "Saving…";
   markUnsaved();
   upload()
@@ -1557,6 +1357,7 @@ function startNewSeason() {
     const sizeErr = applyTeamSize(sizeEl.value);
     if (sizeErr) { showToast(sizeErr, "error"); return; }
   }
+  setupDirty = false;
   data.meta = Object.assign({}, data.meta, readEventInputs());
   // Rotate scan-to-score tokens (one per playing group; one 2v2 match each).
   data.meta.foursomeTokens = {};

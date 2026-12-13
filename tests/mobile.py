@@ -128,16 +128,19 @@ async def main():
         await expect(page.locator("#stat-complete")).to_have_text("3")
         await page.click("#tab-btn-setup")
         await page.select_option("#es-size", "8")
-        await page.click("button[onclick='saveEventInfo()']")
+        await page.click("#save-btn")
         await expect(page.locator("#es-status")).to_contain_text("saved")
         await page.click("#tab-btn-draft")
         await expect(page.locator("#admin-draft-status")).to_contain_text("Need 4")
         await page.click("#tab-btn-setup")
         await page.select_option("#es-size", "6")
-        await page.click("button[onclick='saveEventInfo()']")
+        await page.click("#save-btn")
         await expect(page.locator("#es-status")).to_contain_text("saved")
         await page.click("#tab-btn-scores")
         await page.click("#match-0 .match-header")
+        await page.click("#match-0 .nine-switch button:last-child")
+        await expect(page.locator('#match-0 .hole-row[data-hole="10"]')).to_be_visible()
+        await page.click("#match-0 .nine-switch button:first-child")
         await page.click('#match-0 .hole-btn-p1[data-hole="1"]')
         await page.click("#save-btn")
         await expect(page.locator("#save-reminder")).to_be_hidden()
@@ -151,6 +154,45 @@ async def main():
         await expect(page.locator("#champ-banner")).to_contain_text("2027 Champions")
         assert not errors, errors
         print("Admin setup 6 → 8 → 6, score correction → save → archive → new champions")
+        for size in [6, 8]:
+            data["meta"]["format"]["playersPerTeam"] = size
+            data["players"] = {}
+            for i in range(size):
+                for team in ("green", "red"):
+                    key = f"{team}{i}"
+                    data["players"][key] = dict(name=key, team=team if i == 0 else None,
+                                                captain=i == 0, rank=i+1, pops=i)
+            data["matches"] = [dict(id=i+1, playerIds=[None, None], partnerIds=[None, None],
+                                    points={"holes": {}, "front9": None, "back9": None, "total": None})
+                               for i in range(size//2)]
+            page = await browser.new_page(viewport={"width": 360, "height": 760}, service_workers="block")
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.set_default_timeout(4000)
+            await page.route("**/*", serve)
+            await page.goto(origin + "admin.html")
+            await page.fill("#login-user", "admin")
+            await page.fill("#login-pass", "fixture")
+            await page.click("#login-form button")
+            for i in range(1, size):
+                await page.get_by_label(f"Assign green{i} to Red").click()
+                await page.get_by_label(f"Assign red{i} to Blue").click()
+            assert await page.locator("#save-btn").evaluate("el => el.getBoundingClientRect().top < 760")
+            await page.click("#to-pairs")
+            slots = page.locator(".pair-box select")
+            await slots.first.select_option("green2")
+            await page.click("#fill")
+            await page.click("#undo-fill")
+            assert await slots.first.input_value() == "green2"
+            assert await slots.nth(1).input_value() == ""
+            await page.click("#fill")
+            selected = await slots.evaluate_all("els => els.map(el => el.value)")
+            assert selected[0] == "green2" and set(selected) == set(data["players"])
+            await page.click("#next-task")
+            await page.click("#save-btn")
+            await expect(page.locator("#save-btn")).to_have_text("Saved ✓")
+            assert data["matches"][0]["playerIds"][0] == "green2"
+            assert not errors, errors
+            print(f"{size}v{size} draft → manual pick → fill → undo → refill → save")
         await browser.close()
 
 
