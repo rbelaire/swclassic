@@ -1,0 +1,184 @@
+/* Tournament workspace */
+#admin-app [hidden] {display:none}
+.foursome-mode :is(.desk-head,.desk-title,.tools,.desk-scores) {display:none}
+.admin-toast {white-space:normal; width:max-content}
+#admin-app {--line:#dcded3;--muted:#596e65;--panel:#fffefa;--radius:16px}
+.desk-head {background:var(--pine);color:white}
+.desk-head>div,.tools,.task,.score-strip,.pair-actions,.legend,.lineup {display:flex;align-items:center}
+.desk-head>div {max-width:1032px;padding:0 24px;height:65px;margin:auto;gap:24px}
+.desk-head a {color:#fff8de;text-decoration:none}
+.desk-head a:not(.brand) {font-size:14px;font-weight:600}
+#admin-app .admin-page {max-width:1032px;background:transparent;padding:0 24px 80px;color:var(--pine)}
+.desk-title {padding:30px 0 15px}
+.desk-title span,.pair-box h3,.legend,.score-strip strong {font:750 11px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.desk-title h1,.admin-page h2 {font:700 42px/1.1 var(--serif);letter-spacing:-.04em;text-transform:none;margin:4px 0;color:var(--pine)}
+.admin-page h2 {font-size:28px}
+#admin-app :where(button:not([class*="fs-"])) {
+  font:600 14px/1.2 system-ui;letter-spacing:0;text-transform:none;cursor:pointer;
+  width:auto;min-height:42px;margin:0;padding:10px 16px;
+  border:1px solid var(--line);background:var(--panel);color:var(--pine);
+  border-radius:10px;box-shadow:none;transition:background .15s;transform:none;
+}
+#admin-app .desk-head button {background:none;color:white;border-color:#ffffff59}
+#admin-app button:disabled {cursor:default}
+.tools {gap:16px;position:sticky;top:0;z-index:30;background:var(--paper);padding:12px 0;border-bottom:1px solid var(--line)}
+.tools nav {display:flex;gap:3px;background:#eaece3;padding:4px;border-radius:13px;margin-right:auto}
+#admin-app .admin-tab {box-shadow:none;background:transparent;border:none;min-width:92px;color:var(--muted)}
+#admin-app .admin-tab.active {background:var(--pine);color:white;box-shadow:0 2px 6px #132f2115}
+#admin-app #save-btn,#admin-app #to-pairs,#admin-app #next-task,#admin-app #archive-btn {background:var(--pine);color:white;border:0}
+#admin-app #save-btn {min-width:116px}
+#admin-app #save-btn:disabled {background:#e3ece2;color:#24523e}
+#save-reminder {font-size:13px;color:#8c4714}
+.task {justify-content:space-between;gap:14px;margin:24px 0 16px}
+.task p,.resets p,#es-status {font:500 14px/1.5 system-ui;color:var(--muted)}
+.pair-actions {gap:8px}
+#event-setup,.resets,#draft-list,.pair-box,#admin-app .match,.score-strip {background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:0 3px 10px #142e2305}
+#event-setup,.resets,.score-strip {margin-top:22px}
+.fields {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+.fields label,.pair-box b {font-size:14px;font-weight:650;color:var(--pine)}
+#admin-app :is(.fields,.pair-box) :is(input,select) {display:block;width:100%;min-width:0;height:46px;border:1px solid #ced6cc;background:white;border-radius:9px;color:var(--pine);font:500 16px system-ui;padding:0 10px;margin:5px 0 0}
+.fields .wide {grid-column:1/-1}
+#es-status:not(:empty) {display:block;margin-top:12px}
+.resets summary {cursor:pointer;font-weight:650}
+.resets p {margin:10px 0}
+#admin-app .resets button,#admin-app .match-actions button:last-child {color:#9f3231}
+#draft-list {padding:0}
+.player-line {display:grid;grid-template-columns:1fr 120px 120px;align-items:center;padding:7px 20px;gap:10px;border-bottom:1px solid #eeeee7}
+.player-line:last-child {border:0}
+.player-line>div {display:flex;align-items:center;gap:12px}
+.player-line small {color:var(--muted);font-size:13px}
+.player-line small:first-child {min-width:32px}
+.legend {padding-block:15px}
+.legend span:not(:first-child) {text-align:center}
+.red-side {--ink:#ae3135;--wash:#fcf0ed;color:var(--ink)}
+.blue-side {--ink:#2455a0;--wash:#eef4ff;color:var(--ink)}
+#admin-app .player-line button {color:var(--ink);background:var(--wash);border:0}
+#admin-app .player-line button:disabled {background:#f3f3ef;color:#838d86}
+#admin-app .player-line button[aria-pressed=true] {background:var(--ink);color:white}
+#matchup-builder-container {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:16px}
+.pair-box {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair-box h3 {grid-column:1/-1;margin:0}
+.pair-box b {color:var(--ink)}
+#admin-app .pair-box select {border-left:3px solid var(--ink);margin-top:8px}
+.score-strip {text-align:center;justify-content:space-around;gap:10px;padding:18px}
+.score-strip>span {display:flex;align-items:center;gap:20px;font-weight:700}
+.score-strip b {font:700 42px/1.1 var(--serif)}
+.score-strip small {display:block;color:var(--muted)}
+#admin-app .match {margin:0 0 12px;padding:0;overflow:hidden}
+#admin-app .match-header {display:grid;grid-template-columns:1fr auto 22px;text-align:left;width:100%;padding:18px 22px;border:0;gap:10px;align-items:center}
+.match-header:after {content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);justify-self:center}
+.match-header[aria-expanded=true]:after {transform:rotate(225deg)}
+.match-header .lineup {grid-row:2;grid-column:1/-1;gap:12px;color:var(--muted);font-weight:400}
+.lineup b {font-size:16px}
+.match-header .match-status-badge {background:#e9f1e8;color:#2a5b48;font-size:12px;text-transform:none;letter-spacing:0}
+#admin-app .match-details {padding:16px;margin:0}
+#admin-app .hole-scoring-section {padding:0;margin:0;border:0;background:none}
+#admin-app .nine-results-bar {display:grid;grid-template-columns:repeat(3,1fr);padding:0;gap:6px;background:none;border:0;margin:0}
+#admin-app .nine-result-item {padding:10px 4px;background:#f1f3eb;border:0;border-radius:8px;text-align:center;min-width:0}
+#admin-app .nine-result-label {font-size:11px;letter-spacing:.02em;text-transform:none}
+#admin-app .nine-result-value {font-size:14px;overflow-wrap:anywhere}
+#admin-app .hole-grid {display:block}
+#admin-app .hole-row {display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:none;padding:4px 0;margin:0}
+#admin-app .hole-buttons {flex:1;display:grid;grid-template-columns:1fr .8fr 1fr;gap:6px}
+#admin-app .hole-info {width:50px;display:grid;gap:0;text-align:center}
+#admin-app .hole-btn {padding:6px;min-height:42px}
+#admin-app .hole-btn-p1 {color:#ac3239}
+#admin-app .hole-btn-p2 {color:#2455a0}
+#admin-app .hole-btn.active {background:var(--pine);color:white;border-color:transparent}
+#admin-app .hole-btn-p1.active {background:#af3039}
+#admin-app .hole-btn-p2.active {background:#2455a0}
+#admin-app .hole-gross {width:100%}
+@media(hover:hover){#admin-app button:not(:disabled):hover {filter:brightness(.94)}}
+@media(min-width:760px){
+  .hole-scoring-section {display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+  .hole-scoring-section>div:not(.hole-grid-section) {grid-column:1/-1}
+}
+@media(max-width:700px){
+  .desk-head>div {height:56px;padding:0 14px;gap:14px}
+  .desk-head .brand {font-size:20px;gap:6px}
+  .brand img {width:26px}
+  .desk-head a:not(.brand) {font-size:12px}
+  #admin-app .admin-page {padding:0 12px 60px}
+  .desk-title {padding:16px 4px 6px}
+  .desk-title h1 {font-size:31px}
+  .admin-page h2 {font-size:24px}
+  .tools {gap:7px;padding:8px 0}
+  .tools nav {flex:1;gap:0;padding:3px}
+  #admin-app .tools .admin-tab {flex:1;min-width:0;padding:6px 2px;font-size:13px}
+  #admin-app :where(button:not([class*="fs-"])) {padding:9px 10px;font-size:13px}
+  #admin-app #save-btn {min-width:68px;padding-inline:6px}
+  #save-reminder {position:absolute;clip-path:inset(100%)}
+  .task {margin:16px 0 12px;flex-wrap:wrap;gap:8px}
+  .task p,.resets p {font-size:13px}
+  .player-line {grid-template-columns:1fr 68px 68px;gap:6px;padding:6px 9px}
+  .player-line>div {display:grid;grid-template-columns:26px 1fr;gap:0;font-size:14px;overflow-wrap:anywhere}
+  .player-line small:first-child {grid-row:1/3;min-width:0}
+  .player-line small {font-size:11px}
+  .legend {padding-block:12px;font-size:10px;letter-spacing:.04em}
+  #event-setup,.resets,.pair-box {padding:14px}
+  .fields {grid-template-columns:1fr;gap:12px}
+  .score-strip {padding:12px 4px;margin-top:14px}
+  .score-strip>span {gap:7px;font-size:13px}
+  .score-strip b {font-size:29px}
+  .score-strip strong {font-size:10px}
+  #admin-app button.match-header {padding:14px}
+  .lineup b {font-size:14px}
+  #admin-app .match-details {padding:10px}
+  #admin-app .nine-result-value {font-size:12px}
+  #admin-app .nine-result-label {font-size:10px}
+}
+#admin-app .desk-head .brand {margin-right:auto}
+#admin-app .match-header {grid-template-columns:1fr auto 22px;cursor:pointer}
+#admin-app .match-header[aria-expanded=true] {background:#f2f5ef}
+#admin-app .hole-btn.active::before {content:"✓ ";font-size:12px}
+#admin-app .hole-buttons .hole-btn {min-width:0;white-space:nowrap;letter-spacing:0}
+#admin-app .hole-row .hole-par {font-size:10px;letter-spacing:0}
+#admin-app .match.closed .hole-grid-section {opacity:.6}
+#admin-app .hole-grid-label {font:700 15px system-ui;letter-spacing:0;text-transform:none}
+#admin-app .nine-result-item {display:flex;flex-direction:column;justify-content:center}
+#admin-app .hole-row {scroll-margin-top:90px}
+#admin-app .player-line button:disabled:not([aria-pressed=true]) {color:#69716b}
+#admin-app .player-line button[aria-pressed=true]:not(:disabled):hover {filter:brightness(.85)}
+#admin-app .admin-tab:focus-visible {outline-offset:0}
+#admin-app .task button {white-space:nowrap}
+#admin-app .pair-box select {text-overflow:ellipsis}
+@media(max-width:360px){
+  .desk-head .brand {font-size:17px}
+  .desk-head>div {gap:8px;padding:0 10px}
+  .player-line {grid-template-columns:1fr 61px 61px}
+  #admin-app .player-line button {padding-inline:3px}
+}
+body.foursome-mode #admin-app .admin-page {padding:0}
+.fs-stepper button {box-shadow:none;margin:0;letter-spacing:0;text-transform:none;transform:none}
+.fs-stepper .fs-top {padding:12px 0;border-bottom:1px solid var(--line)}
+.fs-stepper .fs-title {font:700 25px var(--serif);letter-spacing:-.04em;text-transform:none}
+.fs-stepper .fs-logout {width:auto;background:transparent;padding:10px}
+.fs-stepper .fs-strip {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;overflow:visible;padding:4px}
+.fs-stepper .fs-pill {height:38px;width:100%;font-size:14px;min-width:0;padding:0;border:1px solid var(--line);background:white;color:var(--pine)}
+.fs-stepper .fs-pill--done {color:#195347;background:#ddebe1;border-color:#a5c6b5}
+.fs-stepper .fs-pill--current {background:var(--pine);color:white;outline:2px solid #c89b55}
+.fs-stepper .fs-holenum {font:700 46px var(--serif);letter-spacing:-.05em}
+.fs-stepper .fs-holemeta {font:600 14px system-ui;text-transform:none;letter-spacing:0}
+.fs-stepper .fs-card {padding:15px 12px;background:var(--panel)}
+.fs-stepper .fs-cardtop {justify-content:center;margin-bottom:12px}
+.fs-stepper .fs-btn {padding:6px 3px;font:650 16px/1.3 system-ui;min-height:90px;border-width:1px}
+.fs-stepper .fs-btn:not(.active) {background:var(--paper);color:var(--pine)}
+.fs-stepper .fs-btn--l:not(.active) {background:#fcf0ed;color:#ae3135;border-color:#ebccc9}
+.fs-stepper .fs-btn--r:not(.active) {background:#eef4ff;color:#2455a0;border-color:#cad9f0}
+.fs-stepper .fs-btn.active:before {content:"✓";display:block}
+.fs-stepper .fs-navbtn {font:650 15px system-ui;white-space:nowrap;padding:0 14px;width:auto}
+.fs-stepper .fs-navbtn--prev {background:#eaeee8;color:var(--pine)}
+.fs-stepper .fs-navbtn--next {background:var(--pine);color:white}
+@media(max-height:620px){.fs-stepper .fs-top {padding:0}.fs-stepper .fs-btn {min-height:62px}}
+
+.nine-switch {display:none}
+#admin-app .reversed .red-side,#admin-app .reversed .hole-btn-p1:not(.active) {color:#2455a0}
+#admin-app .reversed .blue-side,#admin-app .reversed .hole-btn-p2:not(.active) {color:#ae3135}
+#admin-app .reversed .hole-btn-p1.active {background:#2455a0}
+#admin-app .reversed .hole-btn-p2.active {background:#ae3135}
+@media(max-width:759px) {
+  .nine-switch {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #admin-app .nine-switch button[aria-pressed=true] {background:var(--pine);color:white}
+  .hole-scoring-section.back .nine-switch + .hole-grid-section,
+  .hole-scoring-section:not(.back) .hole-grid-section:last-child {display:none}
+}
